@@ -217,7 +217,15 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         clear.isEnabled = !settings.isPaused
         menu.addItem(clear)
 
-        let visitors = NSMenuItem(title: "Winter Visitors (reindeer, bunnies, snow shoveller)", action: #selector(toggleVisitors), keyEquivalent: "")
+        // Snow lines up with the Dock's edges exactly once Nook may read the Dock's size.
+        if !DockInfo.canMeasureExactly {
+            let fit = NSMenuItem(title: "Fit Dock Snow Exactly…", action: #selector(fitDockSnow), keyEquivalent: "")
+            fit.target = self
+            fit.toolTip = "Lets Nook read the Dock's exact width (Accessibility permission), so snow covers the whole Dock."
+            menu.addItem(fit)
+        }
+
+        let visitors = NSMenuItem(title: "Winter Visitors (reindeer, bunnies, snow clearers)", action: #selector(toggleVisitors), keyEquivalent: "")
         visitors.target = self
         visitors.state = settings.visitorsOn ? .on : .off
         menu.addItem(visitors)
@@ -299,6 +307,17 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             : (mode == .snowballFight ? SnowballStats.shared.endGame()?.summary : nil)
         Settings.shared.mode = .cozy
         if let summary { GameOverController.shared.show(summary) }
+    }
+
+    @objc private func fitDockSnow() {
+        let alert = NSAlert()
+        alert.messageText = "Fit snow to the Dock exactly"
+        alert.informativeText = "macOS only tells apps the Dock's exact width if you allow it. Nook uses this only to measure the Dock, nothing else.\n\nClick Continue, then turn on Nook in System Settings → Privacy & Security → Accessibility. The snow will line up with the Dock shortly after."
+        alert.addButton(withTitle: "Continue")
+        alert.addButton(withTitle: "Not Now")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        DockInfo.askToMeasureExactly()
     }
 
     @objc private func toggleVisitors() { Settings.shared.visitorsOn.toggle() }

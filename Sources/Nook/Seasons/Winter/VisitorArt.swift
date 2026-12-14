@@ -323,6 +323,105 @@ enum VisitorArt {
 }
 
 extension VisitorArt {
+    // MARK: - Snow plough tractor (faces right; 70 × 48)
+
+    static let ploughSize = CGSize(width: 70, height: 48)
+    /// From the middle of the tractor to the front of its blade, in screen points.
+    static var ploughBladeReach: CGFloat { (ploughSize.width / 2 - 6) * displayScale }
+    /// Where the beacon and the exhaust pipe sit, from the tractor's bottom-centre, in screen points.
+    static var ploughBeacon: CGPoint { CGPoint(x: (19.5 - ploughSize.width / 2) * displayScale, y: 46.2 * displayScale) }
+    static var ploughExhaust: CGPoint { CGPoint(x: (42 - ploughSize.width / 2) * displayScale, y: 37 * displayScale) }
+
+    private static var ploughCache: [String: SKTexture] = [:]
+
+    /// `frame` turns the wheels (0–3); `snowy` heaps snow against the blade while it's pushing.
+    static func plough(_ frame: Int, snowy: Bool) -> SKTexture {
+        let key = "\(frame % 4)|\(snowy)"
+        if let t = ploughCache[key] { return t }
+        let turn = CGFloat(frame % 4)
+        let t = texture(ploughSize.width, ploughSize.height) { ctx in
+            let red = rgb(0xd9473a), darkRed = rgb(0xa8352b), dark = rgb(0x3a3f4b)
+            let tyre = rgb(0x2a2d36), tread = rgb(0x1c1e25), rimGold = rgb(0xf2c14e)
+
+            func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ color: CGColor) {
+                ctx.addPath(CGPath(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerWidth: r, cornerHeight: r, transform: nil))
+                ctx.setFillColor(color)
+                ctx.fillPath()
+            }
+            func shape(_ pts: [CGPoint], _ color: CGColor) {
+                ctx.setFillColor(color)
+                ctx.addLines(between: pts)
+                ctx.closePath()
+                ctx.fillPath()
+            }
+
+            // The plough blade out front, on a short arm, with hazard stripes.
+            line(ctx, CGPoint(x: 49, y: 11), CGPoint(x: 57, y: 9), 3, rgb(0x5a606e))
+            shape([CGPoint(x: 55.5, y: 1), CGPoint(x: 63.5, y: 1), CGPoint(x: 66, y: 23), CGPoint(x: 58.5, y: 20)], rgb(0xf6c445))
+            line(ctx, CGPoint(x: 63.5, y: 1.5), CGPoint(x: 65.6, y: 22.5), 1.4, rgb(0xc99a22))
+            for f in [0.33, 0.66] as [CGFloat] {
+                let a = CGPoint(x: 55.5 + 3 * f, y: 1 + 19 * f)
+                let b = CGPoint(x: 63.5 + 2.5 * f, y: 1 + 22 * f)
+                line(ctx, a, CGPoint(x: a.x + (b.x - a.x) * 0.85, y: a.y + (b.y - a.y) * 0.85), 1.2, tyre)
+            }
+            if snowy {
+                ellipse(ctx, CGPoint(x: 63, y: 8), 11, 10, rgb(0xffffff))
+                ellipse(ctx, CGPoint(x: 61.5, y: 15), 8, 7, rgb(0xffffff))
+                ellipse(ctx, CGPoint(x: 65.5, y: 3.5), 7, 5, rgb(0xeef4ff))
+            }
+
+            // Body, bonnet and grille.
+            box(9, 13, 41, 11, 3, red)
+            box(30, 13, 22, 14, 3, red)
+            box(49, 14, 4, 11, 1.5, rgb(0x4a4f5c))
+            for y in [17, 20, 23] as [CGFloat] { line(ctx, CGPoint(x: 49.8, y: y), CGPoint(x: 52.2, y: y), 0.8, tyre) }
+
+            // Exhaust pipe.
+            box(40.5, 26, 3, 10, 1, dark)
+            box(40, 35, 4, 1.6, 0.8, dark)
+
+            // Cab with a window, and the driver in a woolly hat and scarf.
+            box(9, 23, 22, 19, 2.5, red)
+            box(12, 26.5, 16.5, 12.5, 2, rgb(0xbfe3ff))
+            ellipse(ctx, CGPoint(x: 22, y: 32.5), 8, 8, rgb(0xf1c7a3))
+            ellipse(ctx, CGPoint(x: 24.3, y: 33), 1.4, 1.6, rgb(0x2a1f1f))
+            ctx.setFillColor(rgb(0x2f6aa8))
+            ctx.addArc(center: CGPoint(x: 22, y: 34.8), radius: 4.3, startAngle: 0, endAngle: .pi, clockwise: false)
+            ctx.fillPath()
+            ellipse(ctx, CGPoint(x: 22, y: 39.4), 2.8, 2.8, rgb(0xffffff))
+            line(ctx, CGPoint(x: 19.2, y: 28.4), CGPoint(x: 24.8, y: 28.4), 2.4, rgb(0xd94a4a))
+
+            // Roof and the base of the flashing beacon (the light itself blinks on top).
+            box(7.5, 40.5, 24, 3.5, 1.5, dark)
+            box(18, 44, 3, 1.6, 0.6, dark)
+
+            // Wheels: chunky tyres with tread, gold rims and spokes that turn as it drives.
+            for (c, r, rim) in [(CGPoint(x: 17, y: 12), 11.5, 6.5), (CGPoint(x: 47, y: 8), 7.5, 4)] as [(CGPoint, CGFloat, CGFloat)] {
+                ellipse(ctx, c, r * 2, r * 2, tyre)
+                let n = r > 10 ? 14 : 10
+                for i in 0..<n {
+                    let a = CGFloat(i) / CGFloat(n) * 2 * .pi + turn * 0.3
+                    ellipse(ctx, CGPoint(x: c.x + cos(a) * (r - 0.6), y: c.y + sin(a) * (r - 0.6)), 2.2, 2.2, tread)
+                }
+                ellipse(ctx, c, rim * 2, rim * 2, rimGold)
+                for i in 0..<4 {
+                    let a = CGFloat(i) * .pi / 2 + turn * .pi / 8
+                    line(ctx, c, CGPoint(x: c.x + cos(a) * (rim - 1), y: c.y + sin(a) * (rim - 1)), 1.2, rgb(0xb8892a))
+                }
+                ellipse(ctx, c, rim * 0.7, rim * 0.7, rgb(0x8a6a1e))
+            }
+            // Mudguard over the big back wheel.
+            ctx.setStrokeColor(darkRed)
+            ctx.setLineWidth(3)
+            ctx.addArc(center: CGPoint(x: 17, y: 12), radius: 14, startAngle: 0, endAngle: .pi, clockwise: false)
+            ctx.strokePath()
+        }
+        ploughCache[key] = t
+        return t
+    }
+}
+
+extension VisitorArt {
     /// Developer preview: every visitor frame on one sheet (`Nook --render-visitors out.png`).
     static func renderSheet(to path: String) {
         let a = reindeerAdult, y = reindeerYoung
@@ -333,6 +432,7 @@ extension VisitorArt {
             [bunnyCrouch, bunnyHop, bunnySitUp],
             [shoveller(.walkA, outfit: o[0]), shoveller(.walkB, outfit: o[0]), shoveller(.scoop, outfit: o[1]),
              shoveller(.toss, outfit: o[2]), shoveller(.walkA, outfit: o[3])],
+            [plough(0, snowy: false), plough(1, snowy: true), plough(2, snowy: true)],
             [FrostImpArt.texture(.walk(0)), FrostImpArt.texture(.walk(1)), FrostImpArt.texture(.walk(2)), FrostImpArt.texture(.walk(3)),
              FrostImpArt.texture(.reach), FrostImpArt.texture(.shooed)],
             [CatchItemArt.texture(.gift, variant: 0), CatchItemArt.texture(.gift, variant: 2), CatchItemArt.texture(.cookie, variant: 0),

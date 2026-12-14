@@ -1,8 +1,10 @@
+import AppKit
 import SpriteKit
 
 /// Little winter visitors that wander along the snowy tops of windows and the Dock:
-/// reindeer (walking, running, or stopping to graze), hopping bunnies, and a person
-/// with a shovel who turns up to clear snow once it has piled up deep.
+/// reindeer (walking, running, or stopping to graze), hopping bunnies, and snow clearers:
+/// a person with a shovel, or a little snow plough tractor for long stretches like the Dock,
+/// who turn up as soon as snow starts piling up.
 final class WinterVisitors {
     let layer = SKNode()
 
@@ -40,8 +42,8 @@ final class WinterVisitors {
             }
             if clock >= nextShovelCheckAt {
                 nextShovelCheckAt = clock + 2
-                if clock >= shovellerRestUntil, !visitors.contains(where: { $0.isShoveller }) {
-                    spawnShovellerIfNeeded(piles, visibleTop: visibleTop)
+                if clock >= shovellerRestUntil, !visitors.contains(where: { $0.isWorker }) {
+                    spawnSnowClearerIfNeeded(piles, visibleTop: visibleTop)
                 }
             }
         }
@@ -53,7 +55,7 @@ final class WinterVisitors {
             if update(v, dt: dt, piles: piles) {
                 i += 1
             } else {
-                if v.isShoveller { shovellerRestUntil = clock + (demo ? 3 : Double.random(in: 6...15)) }
+                if v.isWorker { shovellerRestUntil = clock + (demo ? 3 : Double.random(in: 4...9)) }
                 v.node.removeFromParent()
                 visitors.remove(at: i)
             }
@@ -117,14 +119,34 @@ final class WinterVisitors {
         }
     }
 
-    private func spawnShovellerIfNeeded(_ piles: [SurfaceKey: SnowPile], visibleTop: CGFloat) {
+    /// Someone comes to clear the deepest snow as soon as it starts piling up. Long stretches
+    /// (the Dock, the ground, wide windows) usually get the snow plough tractor; the rest get
+    /// the person with the shovel.
+    private func spawnSnowClearerIfNeeded(_ piles: [SurfaceKey: SnowPile], visibleTop: CGFloat) {
         let deep = usablePiles(piles, minWidth: 170, headroom: 80, visibleTop: visibleTop)
-            .filter { $0.fullness > (demo ? 0.15 : 0.35) }
+            .filter { $0.fullness > (demo ? 0.15 : 0.25) }
             .max { $0.fullness < $1.fullness }
         guard let pile = deep else { return }
-        let outfit = VisitorArt.outfits.randomElement()!
-        let v = Visitor(kind: .shoveller(outfit), key: pile.key, pile: pile, dir: Bool.random() ? 1 : -1, gait: .walk)
-        add(v, size: VisitorArt.shovellerSize)
+        let dir: CGFloat = Bool.random() ? 1 : -1
+        let wide = pile.width >= 420
+        if wide && (pile.fullness > 0.45 || Double.random(in: 0...1) < 0.6) {
+            let v = Visitor(kind: .plough, key: pile.key, pile: pile, dir: dir, gait: .walk)
+            add(v, size: VisitorArt.ploughSize)
+            // A flashing orange beacon on the cab roof.
+            let beacon = SKSpriteNode(texture: SnowTextures.shared.dot)
+            beacon.color = NSColor(red: 1, green: 0.62, blue: 0.15, alpha: 1)
+            beacon.colorBlendFactor = 1
+            beacon.size = CGSize(width: 13, height: 13)
+            beacon.position = VisitorArt.ploughBeacon
+            beacon.zPosition = 0.1
+            beacon.run(.repeatForever(.sequence([.fadeAlpha(to: 1, duration: 0.18), .wait(forDuration: 0.2),
+                                                 .fadeAlpha(to: 0.25, duration: 0.18), .wait(forDuration: 0.2)])))
+            v.node.addChild(beacon)
+        } else {
+            let outfit = VisitorArt.outfits.randomElement()!
+            let v = Visitor(kind: .shoveller(outfit), key: pile.key, pile: pile, dir: dir, gait: .walk)
+            add(v, size: VisitorArt.shovellerSize)
+        }
     }
 
     private func add(_ v: Visitor, size: CGSize) {
@@ -175,6 +197,9 @@ final class WinterVisitors {
             bounce = stepBunny(v, dt: dt)
         case .shoveller(let outfit):
             stepShoveller(v, dt: dt, pile: pile, outfit: outfit)
+        case .plough:
+            stepPlough(v, dt: dt, pile: pile)
+            bounce = Int(v.anim / 0.05) % 2 == 0 ? 0.5 : 0      // the engine rumbles
         }
 
         // Fade in at the start, out near the far end (or when asked to leave).
@@ -296,6 +321,58 @@ final class WinterVisitors {
         }
     }
 
+    /// The tractor drives along steadily, its blade clearing a strip just ahead and throwing
+    /// the snow up and away, with puffs from the exhaust and the beacon flashing.
+    private func stepPlough(_ v: Visitor, dt: CGFloat, pile: SnowPile) {
+        v.workT += dt
+        let bladeU = v.u + v.dir * VisitorArt.ploughBladeReach
+        let pushing = snowDepth(pile, fromU: bladeU, length: 14, dir: v.dir) > pile.maxHeight * 0.12 + 1
+        v.u += v.dir * (pushing ? 62 : 85) * dt
+        v.setTexture(VisitorArt.plough(Int(v.workT / 0.09), snowy: pushing))
+
+        v.puffTimer -= dt
+        if v.puffTimer <= 0 {
+            v.puffTimer = 0.45
+            exhaustPuff(at: CGPoint(x: v.pos.x + v.dir * VisitorArt.ploughExhaust.x, y: v.pos.y + VisitorArt.ploughExhaust.y), dir: v.dir)
+        }
+        guard !v.leaving else { return }
+
+        // Clear the strip in front of the blade, leaving a thin dusting.
+        let a = min(bladeU, bladeU + v.dir * 14), b = max(bladeU, bladeU + v.dir * 14)
+        let lo = max(0, Int(a / SnowPile.columnWidth)), hi = min(pile.heights.count, Int(b / SnowPile.columnWidth) + 1)
+        if lo < hi { v.cleared += pile.scoop(columns: lo..<hi, keep: pile.maxHeight * 0.08) }
+
+        // The snow sprays up off the blade and falls away.
+        v.kickTimer -= dt
+        if v.kickTimer <= 0 && v.cleared > 0.6 {
+            v.kickTimer = 0.08
+            let n = min(3, 1 + Int(v.cleared / 10))
+            let size = min(7, max(2.5, sqrt(v.cleared / CGFloat(n)) * 1.3))
+            let front = CGPoint(x: pile.origin.x + bladeU, y: v.pos.y + 18 * VisitorArt.displayScale)
+            for _ in 0..<n {
+                throwSnow(CGPoint(x: front.x + CGFloat.random(in: -4...4), y: front.y),
+                          CGVector(dx: v.dir * CGFloat.random(in: 30...120), dy: CGFloat.random(in: 110...220)),
+                          size, v.key)
+            }
+            v.cleared = 0
+        }
+    }
+
+    private func exhaustPuff(at p: CGPoint, dir: CGFloat) {
+        let puff = SKSpriteNode(texture: SnowTextures.shared.dot)
+        puff.color = NSColor(white: 0.55, alpha: 1)
+        puff.colorBlendFactor = 1
+        puff.alpha = 0.55
+        puff.size = CGSize(width: 7, height: 7)
+        puff.position = p
+        puff.zPosition = 19
+        layer.addChild(puff)
+        puff.run(.sequence([
+            .group([.moveBy(x: -dir * 14, y: 22, duration: 1.1), .scale(to: 2.6, duration: 1.1), .fadeOut(withDuration: 1.1)]),
+            .removeFromParent()
+        ]))
+    }
+
     private func snowDepth(_ pile: SnowPile, fromU u: CGFloat, length: CGFloat, dir: CGFloat) -> CGFloat {
         let a = min(u, u + dir * length), b = max(u, u + dir * length)
         let lo = max(0, Int(a / SnowPile.columnWidth)), hi = min(pile.heights.count, Int(b / SnowPile.columnWidth) + 1)
@@ -321,6 +398,7 @@ private final class Visitor {
         case reindeer(young: Bool)
         case bunny
         case shoveller(VisitorArt.Outfit)
+        case plough
     }
     enum Gait { case walk, run, wander }
     enum Work { case walking, scooping, tossing }
@@ -351,20 +429,29 @@ private final class Visitor {
     var restLeft: CGFloat = 0.4
     var sittingUp = false
 
-    // Shoveller
+    // Shoveller and plough
     var work: Work = .walking
     var workT: CGFloat = 0
+    var cleared: CGFloat = 0
+    var puffTimer: CGFloat = 0.2
 
     private var currentTexture: SKTexture?
 
-    var isAnimal: Bool { if case .shoveller = kind { return false } else { return true } }
-    var isShoveller: Bool { !isAnimal }
+    var isAnimal: Bool {
+        switch kind {
+        case .reindeer, .bunny: return true
+        case .shoveller, .plough: return false
+        }
+    }
+    /// The shoveller and the snow plough: only one of them works at a time.
+    var isWorker: Bool { !isAnimal }
 
     var speed: CGFloat {
         switch kind {
         case .reindeer(let young): return gait == .run ? 150 : (young ? 34 : 34)
         case .bunny: return 40
         case .shoveller: return 40
+        case .plough: return 85
         }
     }
 
@@ -374,7 +461,9 @@ private final class Visitor {
         self.dir = dir
         self.gait = gait
         // On the ground they walk in from beyond the screen edge; elsewhere they start at an end.
-        let margin: CGFloat = key == .ground ? -45 : 6
+        var margin: CGFloat = key == .ground ? -45 : 6
+        // The tractor drives in from just past the end, so its blade starts right at the edge.
+        if case .plough = kind { margin = min(margin, 6 - VisitorArt.ploughBladeReach) }
         self.u = dir > 0 ? margin : pile.width - margin
     }
 
