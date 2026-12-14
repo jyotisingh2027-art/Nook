@@ -133,8 +133,12 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         // Snowball Fight score and controls
         if settings.mode == .snowballFight {
             let stats = SnowballStats.shared
+            let hearts = String(repeating: "♥︎", count: stats.lives) + String(repeating: "♡", count: SnowballStats.maxLives - stats.lives)
             var lines = [
-                "Snowmen bonked: \(stats.bonked)   ·   Blocked: \(stats.blocked)   ·   Splats taken: \(stats.splatted)",
+                stats.inGame ? "Score: \(stats.score)   ·   Lives: \(hearts)   ·   Best game: \(stats.bestGame)"
+                             : "Best game: \(stats.bestGame)   ·   Best streak: \(stats.bestStreak)",
+                "Bonk = 10 points, +5 for each bonk in a row (up to 30). Block = 5. A splat costs a life.",
+                "All-time: bonked \(stats.bonked)   ·   blocked \(stats.blocked)   ·   splats taken \(stats.splatted)",
                 "Click a snowman to throw. Hold ⌥ Option and click to throw anywhere.",
                 "Click an incoming snowball to swat it away."
             ]
@@ -288,12 +292,13 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func clearSnow() { overlay.brushAllSnowOff() }
     @objc private func toggleGamePause() { Settings.shared.gamePaused.toggle() }
 
-    /// Ends the game now. Catch the Gift shows your scores, just like running out of lives.
+    /// Ends the game now and shows your scores, just like running out of lives.
     @objc private func endGame() {
-        let wasGift = Settings.shared.mode == .catchGift
-        let result = wasGift ? GiftStats.shared.endGame() : nil
+        let mode = Settings.shared.mode
+        let summary = mode == .catchGift ? GiftStats.shared.endGame()?.summary
+            : (mode == .snowballFight ? SnowballStats.shared.endGame()?.summary : nil)
         Settings.shared.mode = .cozy
-        if let result { GameOverController.shared.show(result) }
+        if let summary { GameOverController.shared.show(summary) }
     }
 
     @objc private func toggleVisitors() { Settings.shared.visitorsOn.toggle() }

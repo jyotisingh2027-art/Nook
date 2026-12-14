@@ -29,22 +29,30 @@ final class GiftLayer: SKNode {
         let node = SKSpriteNode(texture: FrostImpArt.texture(.walk(0)))
         var pos: CGPoint          // where its feet are
         var walked: CGFloat = 0   // drives the step animation
-        let targetID: Int
+        var targetID: Int?        // the gift it's going for; it picks a new one if that gift is caught
         let homeX: CGFloat
+        let pace: CGFloat         // each yeti walks at a slightly different speed
         var state = ImpState.sneaking
-        var t: CGFloat = 0
+        var waited: CGFloat = 0   // time spent with no gift to chase
         var vel = CGVector.zero
         var carried: Gift?
-        init(pos: CGPoint, targetID: Int, homeX: CGFloat) {
-            self.pos = pos; self.targetID = targetID; self.homeX = homeX
+        init(pos: CGPoint, homeX: CGFloat, pace: CGFloat) {
+            self.pos = pos; self.homeX = homeX; self.pace = pace
         }
         var bodyCentre: CGPoint { CGPoint(x: pos.x, y: pos.y + 50) }
         /// How high it can reach with its arms up.
         static let reach: CGFloat = 92
     }
 
-    private var imp: Imp?
-    private var pendingImp: (giftID: Int, delay: CGFloat)?
+    /// Yetis on this screen. More of them hunt at once as your score (and the speed) goes up.
+    private var imps: [Imp] = []
+    /// Seconds until the next yeti may stomp in.
+    private var impClock: CGFloat = 3
+    /// The biggest pack announced so far this game, so "another yeti" is said once per step.
+    private var announcedPack = 1
+
+    /// How many yetis may hunt at the same time: 1 to start, then one more every 10 points (up to 4).
+    private var maxImps: Int { min(4, 1 + GiftStats.shared.score / 10) }
     private static let iceColours: [NSColor] = [
         NSColor(red: 0.75, green: 0.9, blue: 1, alpha: 1), .white, NSColor(red: 0.6, green: 0.75, blue: 1, alpha: 1)
     ]
@@ -55,7 +63,7 @@ final class GiftLayer: SKNode {
         didSet {
             guard oldValue != isActive else { return }
             lastTime = 0
-            if !isActive { clear() }
+            if isActive { impClock = 3; announcedPack = 1 } else { clear() }
         }
     }
 
@@ -65,7 +73,7 @@ final class GiftLayer: SKNode {
     /// Fewer frames on battery means gifts can fall a little slower too.
     var energySaving = false
 
-    var hasGifts: Bool { !gifts.isEmpty || imp != nil }
+    var hasGifts: Bool { !gifts.isEmpty || !imps.isEmpty }
 
     override init() {
         super.init()
@@ -84,7 +92,6 @@ final class GiftLayer: SKNode {
         let count = min(6, 2 + GiftStats.shared.score / 8 + Int.random(in: 0...1))
         let slot = (size.width - 120) / CGFloat(count)
         let order = Array(0..<count).shuffled()
-        var newGifts: [Int] = []
         var hasStar = false
         for k in 0..<count {
             var kind = k == 0 ? .gift : CatchItemKind.random()
@@ -92,16 +99,11 @@ final class GiftLayer: SKNode {
             // Spread across the screen, and staggered so they don't arrive all at once.
             let x = 60 + slot * (CGFloat(order[k]) + CGFloat.random(in: 0.2...0.8))
             let y = size.height + kind.size.height + CGFloat.random(in: 0...220)
-            let id = spawn(kind, at: CGPoint(x: x, y: y))
-            if kind == .gift { newGifts.append(id) }
-        }
-        // Now and then the yeti spots a gift and stomps in to steal it.
-        if imp == nil, pendingImp == nil, GiftStats.shared.caught >= 1, Double.random(in: 0...1) < 0.45,
-           let target = newGifts.randomElement() {
-            pendingImp = (target, CGFloat.random(in: 0.3...1.2))
+            spawn(kind, at: CGPoint(x: x, y: y))
         }
     }
 
+    @discardableResult
     private func spawn(_ kind: CatchItemKind, at start: CGPoint) -> Int {
         let size = kind.size
         let node = SKNode()
@@ -173,7 +175,7 @@ final class GiftLayer: SKNode {
     func step(_ now: CFTimeInterval) {
         refreshHUD()
         if isFrozen { return }
-        guard isActive, !gifts.isEmpty || imp != nil else { lastTime = 0; return }
+        guard isActive, !gifts.isEmpty || !imps.isEmpty else { lastTime = 0; return }
         let dt = CGFloat(lastTime == 0 ? 1.0 / 30.0 : min(0.1, max(0.001, now - lastTime)))
         lastTime = now
 
@@ -187,10 +189,8 @@ final class GiftLayer: SKNode {
             g.box.zRotation = sin(g.phase) * 0.16
 
             if g.pos.y - g.halfHeight <= floorY(at: g.pos.x) {
-                if let imp, imp.targetID == g.id, imp.state == .sneaking {
-                    imp.state = .leaving
-                    floatText("Hmph!", at: CGPoint(x: imp.pos.x, y: imp.pos.y + 120), size: 18)
-                }
+                // Any yeti after this gift looks for another one.
+                for imp in imps where imp.targetID == g.id { imp.targetID = nil }
                 land(g)
                 gifts.remove(at: i)
                 continue
@@ -198,32 +198,70 @@ final class GiftLayer: SKNode {
             gifts[i] = g
             i += 1
         }
-        stepImp(dt)
+        stepImps(dt)
     }
 
-    // MARK: - The imp
+    // MARK: - The yetis
 
-    private func stepImp(_ dt: CGFloat) {
-        if var p = pendingImp {
-            p.delay -= dt
-            pendingImp = p
-            if p.delay <= 0 {
-                pendingImp = nil
-                if let g = gifts.first(where: { $0.id == p.giftID }), let w = scene?.size.width {
-                    // It stomps in from the side nearest the gift, along the ground (or the top of the Dock).
-                    let homeX: CGFloat = g.pos.x < w / 2 ? -60 : w + 60
-                    let i = Imp(pos: CGPoint(x: homeX, y: floorY(at: homeX)), targetID: g.id, homeX: homeX)
-                    i.node.size = CGSize(width: FrostImpArt.size.width * 1.25, height: FrostImpArt.size.height * 1.25)
-                    i.node.anchorPoint = CGPoint(x: 0.5, y: 0.02)
-                    i.node.zPosition = 1
-                    i.node.position = i.pos
-                    addChild(i.node)
-                    imp = i
-                }
+    private func stepImps(_ dt: CGFloat) {
+        spawnImpIfDue(dt)
+        for imp in imps { stepImp(imp, dt) }
+
+        let w = scene?.size.width ?? 2000
+        imps.removeAll { imp in
+            let gone = imp.pos.x < -100 || imp.pos.x > w + 100 || imp.node.alpha <= 0.01
+            if gone {
+                imp.node.removeFromParent()
+                imp.carried?.node.removeFromParent()
             }
+            return gone
         }
-        guard let imp else { return }
-        imp.t += dt
+    }
+
+    /// Yetis come on their own timer while gifts are falling. The faster the game, the sooner
+    /// the next one comes and the more can hunt at once.
+    private func spawnImpIfDue(_ dt: CGFloat) {
+        impClock -= dt
+        guard impClock <= 0 else { return }
+        let hunting = imps.filter { $0.state == .sneaking }.count
+        guard hunting < maxImps, let w = scene?.size.width, let target = pickTarget(near: nil) else {
+            impClock = 0.5          // try again shortly
+            return
+        }
+        // It stomps in from the side nearest the gift, along the ground (or the top of the Dock).
+        let homeX: CGFloat = target.pos.x < w / 2 ? -60 : w + 60
+        let score = CGFloat(GiftStats.shared.score)
+        let i = Imp(pos: CGPoint(x: homeX, y: floorY(at: homeX)), homeX: homeX, pace: CGFloat.random(in: 0.9...1.15))
+        i.targetID = target.id
+        i.node.size = CGSize(width: FrostImpArt.size.width * 1.25, height: FrostImpArt.size.height * 1.25)
+        i.node.anchorPoint = CGPoint(x: 0.5, y: 0.02)
+        i.node.zPosition = 1
+        i.node.position = i.pos
+        addChild(i.node)
+        imps.append(i)
+
+        impClock = CGFloat.random(in: 0.8...1.25) * max(2.5, 7 - score * 0.15)
+        if maxImps > announcedPack {
+            announcedPack = maxImps
+            floatText(maxImps == 2 ? "Uh oh, another yeti joins the hunt!" : "\(maxImps) yetis on the prowl!",
+                      at: CGPoint(x: w / 2, y: (scene?.size.height ?? 900) * 0.5), size: 24, hold: 1.2)
+        }
+    }
+
+    /// The gift a yeti should go for: the lowest one nobody else is after, and nearby if it's already walking.
+    private func pickTarget(near x: CGFloat?) -> Gift? {
+        let taken = Set(imps.compactMap { $0.state == .sneaking ? $0.targetID : nil })
+        let open = gifts.filter { $0.kind.costsLife && $0.pos.y > floorY(at: $0.pos.x) + 40 }
+        let free = open.filter { !taken.contains($0.id) }
+        let pool = free.isEmpty ? open : free
+        return pool.min { cost($0, x) < cost($1, x) }
+    }
+
+    private func cost(_ g: Gift, _ x: CGFloat?) -> CGFloat {
+        g.pos.y + (x.map { abs(g.pos.x - $0) * 0.6 } ?? 0)
+    }
+
+    private func stepImp(_ imp: Imp, _ dt: CGFloat) {
         let homeDir: CGFloat = imp.homeX < 0 ? -1 : 1
 
         func walk(_ dx: CGFloat, carrying: Bool = false) {
@@ -235,13 +273,25 @@ final class GiftLayer: SKNode {
 
         switch imp.state {
         case .sneaking:
-            guard let g = gifts.first(where: { $0.id == imp.targetID }) else {
-                imp.state = .leaving
-                return
+            var target = imp.targetID.flatMap { id in gifts.first { $0.id == id } }
+            if target == nil {
+                target = pickTarget(near: imp.pos.x)
+                imp.targetID = target?.id
             }
+            guard let g = target else {
+                // Nothing to chase right now: it waits a moment for the next wave, then gives up.
+                imp.node.texture = FrostImpArt.texture(.reach)
+                imp.waited += dt
+                if imp.waited > 3.5 {
+                    imp.state = .leaving
+                    floatText("Hmph!", at: CGPoint(x: imp.pos.x, y: imp.pos.y + 120), size: 18)
+                }
+                break
+            }
+            imp.waited = 0
             let dx = g.pos.x - imp.pos.x
             if abs(dx) > 14 {
-                let speed = min(160, 90 + CGFloat(GiftStats.shared.score) * 1.5) * (energySaving ? 0.9 : 1)
+                let speed = min(175, 95 + CGFloat(GiftStats.shared.score) * 1.6) * imp.pace * (energySaving ? 0.9 : 1)
                 walk(dx < 0 ? -min(-dx, speed * dt) : min(dx, speed * dt))
             } else {
                 imp.node.texture = FrostImpArt.texture(.reach)
@@ -269,18 +319,12 @@ final class GiftLayer: SKNode {
         }
         if imp.state != .shooed { imp.pos.y = floorY(at: imp.pos.x) }
         imp.node.position = imp.pos
-
-        let w = scene?.size.width ?? 2000
-        if imp.pos.x < -100 || imp.pos.x > w + 100 || imp.node.alpha <= 0.01 {
-            imp.node.removeFromParent()
-            imp.carried?.node.removeFromParent()
-            self.imp = nil
-        }
     }
 
     /// The yeti got there first: it grabs the gift and makes off with it.
     private func steal(_ g: Gift, by imp: Imp) {
         gifts.removeAll { $0.id == g.id }
+        for other in imps where other !== imp && other.targetID == g.id { other.targetID = nil }
         imp.carried = g
         imp.state = .escaping
         GiftStats.shared.recordStolen()
@@ -306,8 +350,7 @@ final class GiftLayer: SKNode {
     }
 
     private func impHit(_ p: CGPoint) -> Imp? {
-        guard let imp, imp.state != .shooed else { return nil }
-        return hypot(p.x - imp.bodyCentre.x, p.y - imp.bodyCentre.y) < 50 ? imp : nil
+        imps.first { $0.state != .shooed && hypot(p.x - $0.bodyCentre.x, p.y - $0.bodyCentre.y) < 50 }
     }
 
     private func floorY(at x: CGFloat) -> CGFloat {
@@ -342,8 +385,9 @@ final class GiftLayer: SKNode {
             return false
         }
         let g = gifts.remove(at: i)
-        if let imp, imp.targetID == g.id, imp.state == .sneaking {
-            imp.state = .leaving
+        // You beat the yeti to it: it grumbles and looks for another gift.
+        for imp in imps where imp.targetID == g.id && imp.state == .sneaking {
+            imp.targetID = nil
             floatText("Grr!", at: CGPoint(x: imp.pos.x, y: imp.pos.y + 120), size: 18)
         }
         g.node.removeAllActions()
@@ -431,6 +475,8 @@ final class GiftLayer: SKNode {
 
     /// A little "Ready? 3 lives. Go!" when a game starts.
     func announceStart() {
+        impClock = 3
+        announcedPack = 1
         guard let s = scene as? SeasonScene else { return }
         floatText("Catch the Gift!  Don't let the gifts drop.  3 lives!", at: CGPoint(x: s.size.width / 2, y: s.size.height * 0.6), size: 26, hold: 1.4)
     }
@@ -451,11 +497,10 @@ final class GiftLayer: SKNode {
             g.node.run(.sequence([.fadeOut(withDuration: 0.3), .removeFromParent()]))
         }
         gifts.removeAll()
-        pendingImp = nil
-        if let imp {
+        for imp in imps {
             imp.carried?.node.removeFromParent()
             imp.node.run(.sequence([.fadeOut(withDuration: 0.3), .removeFromParent()]))
-            self.imp = nil
         }
+        imps.removeAll()
     }
 }

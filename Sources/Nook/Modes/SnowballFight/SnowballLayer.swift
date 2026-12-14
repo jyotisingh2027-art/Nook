@@ -132,7 +132,9 @@ final class SnowballLayer: SKNode {
             if let snowman { self?.snowmanThrows(snowman) }
         }
         var steps: [SKAction] = [rise, .wait(forDuration: TimeInterval.random(in: 0.6...1.3)), throwOne, .wait(forDuration: TimeInterval.random(in: 1.6...2.4))]
-        if Bool.random() { steps += [throwOne, .wait(forDuration: 1.5)] }
+        // Later in a game, snowmen are more likely to throw twice.
+        let twice = min(0.85, 0.5 + Double(SnowballStats.shared.score) / 600)
+        if Double.random(in: 0...1) < twice { steps += [throwOne, .wait(forDuration: 1.5)] }
         steps += [
             .scaleY(to: 0.01, duration: 0.25),
             .run { [weak self, weak snowman] in self?.snowmen.removeAll { $0 === snowman } },
@@ -146,7 +148,9 @@ final class SnowballLayer: SKNode {
         s.node.run(.sequence([.moveBy(x: 0, y: 8, duration: 0.08), .moveBy(x: 0, y: -8, duration: 0.1)]))
         let hand = CGPoint(x: s.node.position.x + s.node.size.width * 0.3,
                            y: s.node.position.y + s.node.size.height * 0.55)
-        addBall(from: hand, to: aimPoint(), startSize: 12, endSize: 110, duration: 0.95, arc: 70, incoming: true)
+        // Snowballs fly faster as your score climbs, so blocking gets harder.
+        let flight = max(0.6, 0.95 - CGFloat(SnowballStats.shared.score) * 0.0015)
+        addBall(from: hand, to: aimPoint(), startSize: 12, endSize: 110, duration: flight, arc: 70, incoming: true)
     }
 
     /// Snowmen aim roughly at your pointer (not too precisely), or somewhere central.
@@ -202,11 +206,11 @@ final class SnowballLayer: SKNode {
         ]))
         ModeEffects.burst(in: self, at: hit, count: 22, colours: ModeEffects.snowColours, sizes: 4...10, distance: 25...80)
 
-        SnowballStats.shared.recordBonk()
+        let points = SnowballStats.shared.recordBonk()
         let streak = SnowballStats.shared.streak
         let top = CGPoint(x: s.node.position.x, y: s.node.position.y + s.node.size.height + 20)
-        ModeEffects.floatText(in: self, streak >= 2 ? "Bonk!  ·  \(streak) in a row" : "Bonk!",
-                              at: top, size: 22, screenWidth: screenSize.width)
+        ModeEffects.floatText(in: self, streak >= 2 ? "+\(points)  Bonk!  ·  \(streak) in a row" : "+\(points)  Bonk!",
+                              at: top, size: streak >= 3 ? 26 : 22, screenWidth: screenSize.width)
     }
 
     // MARK: - Throwing and clicking
@@ -231,6 +235,11 @@ final class SnowballLayer: SKNode {
             guard oldValue != isFrozen else { return }
             isPaused = isFrozen
             lastTime = 0
+            if isFrozen && hudVisible && SnowballStats.shared.inGame {
+                let size = screenSize
+                ModeEffects.floatText(in: self, "Paused", at: CGPoint(x: size.width / 2, y: size.height * 0.6),
+                                      size: 26, hold: 0.8, screenWidth: size.width)
+            }
         }
     }
 
@@ -241,8 +250,8 @@ final class SnowballLayer: SKNode {
             let b = balls.remove(at: i)
             b.node.removeFromParent()
             ModeEffects.burst(in: self, at: b.pos, count: 16, colours: ModeEffects.snowColours, sizes: 4...9, distance: 30...90)
-            SnowballStats.shared.recordBlock()
-            ModeEffects.floatText(in: self, "Blocked!", at: CGPoint(x: b.pos.x, y: b.pos.y + 40), size: 22,
+            let points = SnowballStats.shared.recordBlock()
+            ModeEffects.floatText(in: self, "+\(points)  Blocked!", at: CGPoint(x: b.pos.x, y: b.pos.y + 40), size: 22,
                                   screenWidth: screenSize.width)
             return true
         }
@@ -271,6 +280,7 @@ final class SnowballLayer: SKNode {
     // MARK: - Every frame
 
     func step(_ now: CFTimeInterval) {
+        refreshHUD()
         guard isActive, !isFrozen, !balls.isEmpty else { lastTime = 0; return }
         let dt = CGFloat(lastTime == 0 ? 1.0 / 30.0 : min(0.1, max(0.001, now - lastTime)))
         lastTime = now
@@ -304,6 +314,7 @@ final class SnowballLayer: SKNode {
         if b.incoming {
             splat(at: b.to, size: CGFloat.random(in: 170...230), onGlass: true)
             SnowballStats.shared.recordSplat()
+            lifeLostText(at: CGPoint(x: b.to.x, y: b.to.y + 130))
         } else if let s = snowmen.first(where: { $0.node.frame.insetBy(dx: -12, dy: -12).contains(b.to) }) {
             bonk(s, at: b.to)
         } else {
@@ -348,10 +359,45 @@ final class SnowballLayer: SKNode {
                               screenWidth: size.width)
     }
 
+    // MARK: - Lives and score on screen
+
+    /// Shown on one screen only (the one with the menu bar) while a game is on.
+    var hudVisible = false
+    private var hud: GameHUD?
+
+    private func refreshHUD() {
+        let stats = SnowballStats.shared
+        guard hudVisible, isActive, stats.inGame, let s = scene as? SeasonScene else {
+            hud?.isHidden = true
+            return
+        }
+        let h = hud ?? GameHUD(maxLives: SnowballStats.maxLives)
+        if h.parent == nil { addChild(h) }
+        hud = h
+        h.isHidden = false
+        h.position = CGPoint(x: s.size.width / 2, y: s.visibleTop - 34)
+        h.update(lives: stats.lives, score: stats.score)
+    }
+
+    private func lifeLostText(at p: CGPoint) {
+        guard SnowballStats.shared.inGame || SnowballStats.shared.lives == 0 else { return }
+        let left = SnowballStats.shared.lives
+        let text = left == 0 ? "No lives left!" : (left == 1 ? "Splat! −1 life  ·  last one!" : "Splat! −1 life  ·  \(left) left")
+        ModeEffects.floatText(in: self, text, at: p, size: 20, hold: 0.8, screenWidth: screenSize.width)
+    }
+
+    /// "Ready? 5 lives. Go!" when a game starts.
+    func announceStart() {
+        let size = screenSize
+        ModeEffects.floatText(in: self, "Snowball Fight!  Bonk snowmen, swat their snowballs.  \(SnowballStats.maxLives) lives!",
+                              at: CGPoint(x: size.width / 2, y: size.height * 0.62), size: 26, hold: 1.4,
+                              screenWidth: size.width)
+    }
+
     private func clear() {
         snowmen.removeAll()
         balls.removeAll()
-        for child in children {
+        for child in children where child !== hud {
             child.removeAllActions()
             child.run(.sequence([.fadeOut(withDuration: 0.3), .removeFromParent()]))
         }

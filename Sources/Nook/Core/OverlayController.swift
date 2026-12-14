@@ -93,6 +93,12 @@ final class OverlayController: WindowTrackerObserver {
                                                    name: NSWindow.didChangeOcclusionStateNotification, object: window)
             overlays.append(Overlay(screen: screen, window: window, view: view, scene: scene))
         }
+        // Scores and lives show on the screen with the menu bar.
+        let main = overlays.first { $0.screen == NSScreen.screens.first } ?? overlays.first
+        for o in overlays {
+            o.scene.giftLayer.hudVisible = o.scene === main?.scene
+            o.scene.snowballLayer.hudVisible = o.scene === main?.scene
+        }
         applyEnergySettings()
         updateRunState()
     }
@@ -125,6 +131,10 @@ final class OverlayController: WindowTrackerObserver {
             // Out of lives: stop the game and show the scores.
             Settings.shared.mode = .cozy
             if let result = note.object as? GiftStats.GameResult { GameOverController.shared.show(result) }
+        }
+        nc.addObserver(forName: SnowballStats.gameOver, object: nil, queue: .main) { note in
+            Settings.shared.mode = .cozy
+            if let result = note.object as? SnowballStats.GameResult { GameOverController.shared.show(result) }
         }
         nc.addObserver(forName: PowerMonitor.didChange, object: nil, queue: .main) { [weak self] _ in self?.applyEnergySettings() }
         for name in [DecorationStore.didChange, DecorationEditorController.visibilityChanged] {
@@ -190,11 +200,20 @@ final class OverlayController: WindowTrackerObserver {
         // A new game of Catch the Gift starts with 3 lives. Pausing and resuming keeps the game going;
         // switching to another mode ends it.
         if Settings.shared.mode != .catchGift { GiftStats.shared.abandonGame() }
+        if Settings.shared.mode != .snowballFight { SnowballStats.shared.abandonGame() }
         let main = overlays.first { $0.screen == NSScreen.screens.first } ?? overlays.first
-        for o in overlays { o.scene.giftLayer.hudVisible = o.scene === main?.scene }
+        for o in overlays {
+            o.scene.giftLayer.hudVisible = o.scene === main?.scene
+            o.scene.snowballLayer.hudVisible = o.scene === main?.scene
+        }
         if mode == .catchGift && !GiftStats.shared.inGame {
             GiftStats.shared.startGame()
             main?.scene.giftLayer.announceStart()
+        }
+        var newSnowballGame = false
+        if mode == .snowballFight && !SnowballStats.shared.inGame {
+            SnowballStats.shared.startGame()
+            newSnowballGame = true
         }
         modeTimer?.invalidate()
         modeTimer = nil
@@ -206,9 +225,11 @@ final class OverlayController: WindowTrackerObserver {
         modeTimer = t
 
         if mode == .snowballFight {
-            // Remind people how to throw, on the screen with the menu bar.
-            let main = overlays.first { $0.screen == NSScreen.screens.first } ?? overlays.first
-            main?.scene.snowballLayer.showHint()
+            // Say what the game is, then remind people how to throw, on the screen with the menu bar.
+            if newSnowballGame { main?.scene.snowballLayer.announceStart() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (newSnowballGame ? 2.6 : 0)) {
+                main?.scene.snowballLayer.showHint()
+            }
         }
     }
 
@@ -225,7 +246,8 @@ final class OverlayController: WindowTrackerObserver {
             let wait: Double
             if timerMode == .snowballFight {
                 ready.randomElement()?.scene.snowballLayer.spawnSnowman()
-                wait = Double.random(in: 1.2...3.0)
+                // Snowmen pop up quicker as your score climbs.
+                wait = Double.random(in: 1.2...3.0) * max(0.5, pow(0.99, Double(SnowballStats.shared.score) / 5))
             } else {
                 ready.randomElement()?.scene.dropGift()
                 // A new wave every few seconds, coming quicker as your score climbs.

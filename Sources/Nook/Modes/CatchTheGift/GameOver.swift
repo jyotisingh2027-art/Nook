@@ -1,18 +1,67 @@
 import AppKit
 import SwiftUI
 
-/// The card that appears when Catch the Gift runs out of lives.
+/// What the Game Over card shows, for any game.
+struct GameSummary {
+    struct Tile {
+        let symbol: String
+        let value: String
+        let label: String
+    }
+    let mode: AppMode          // which game "Play Again" starts
+    let score: Int
+    let bestGame: Int
+    let isNewBest: Bool
+    let tiles: [Tile]          // six fit nicely
+    let footer: String
+
+    static func time(_ seconds: Int) -> String {
+        let m = seconds / 60, s = seconds % 60
+        return m > 0 ? "\(m)m \(s)s" : "\(s)s"
+    }
+}
+
+extension GiftStats.GameResult {
+    var summary: GameSummary {
+        GameSummary(mode: .catchGift, score: score, bestGame: bestGame, isNewBest: isNewBest, tiles: [
+            .init(symbol: "trophy.fill", value: "\(bestGame)", label: "Best game"),
+            .init(symbol: "flame.fill", value: "\(bestStreak)", label: "Longest streak"),
+            .init(symbol: "clock.fill", value: GameSummary.time(seconds), label: "Time played"),
+            .init(symbol: "hand.raised.fill", value: "\(impsChased)", label: "Yetis chased off"),
+            .init(symbol: "gift.fill", value: "\(stolen)", label: "Gifts stolen"),
+            .init(symbol: "arrow.down.to.line", value: "\(missed)", label: "Gifts missed")
+        ], footer: "All-time gifts caught: \(allTimeCaught)")
+    }
+}
+
+extension SnowballStats.GameResult {
+    var summary: GameSummary {
+        GameSummary(mode: .snowballFight, score: score, bestGame: bestGame, isNewBest: isNewBest, tiles: [
+            .init(symbol: "trophy.fill", value: "\(bestGame)", label: "Best game"),
+            .init(symbol: "flame.fill", value: "\(bestStreak)", label: "Longest streak"),
+            .init(symbol: "clock.fill", value: GameSummary.time(seconds), label: "Time played"),
+            .init(symbol: "target", value: "\(bonked)", label: "Snowmen bonked"),
+            .init(symbol: "hand.raised.fill", value: "\(blocked)", label: "Snowballs blocked"),
+            .init(symbol: "snowflake", value: "\(splats)", label: "Splats taken")
+        ], footer: "All-time snowmen bonked: \(allTimeBonked)")
+    }
+}
+
+/// The card that appears when a game runs out of lives (or you end it).
 final class GameOverController: NSObject, NSWindowDelegate {
     static let shared = GameOverController()
     private var panel: NSPanel?
 
-    func show(_ result: GiftStats.GameResult) {
+    func show(_ result: GiftStats.GameResult) { show(result.summary) }
+    func show(_ result: SnowballStats.GameResult) { show(result.summary) }
+
+    func show(_ result: GameSummary) {
         panel?.close()
         let host = NSHostingController(rootView: GameOverView(result: result,
             onPlayAgain: { [weak self] in
                 self?.panel?.close()
                 if Settings.shared.isPaused { Settings.shared.isPaused = false }
-                Settings.shared.mode = .catchGift
+                Settings.shared.mode = result.mode
             },
             onDone: { [weak self] in self?.panel?.close() }))
         let p = NSPanel(contentViewController: host)
@@ -41,7 +90,7 @@ final class GameOverController: NSObject, NSWindowDelegate {
     @MainActor private static func renderPreviewOnMain(to path: String) {
         let r = GiftStats.GameResult(score: 17, bestGame: 17, isNewBest: true, bestStreak: 9, missed: 2,
                                      stolen: 1, impsChased: 4, seconds: 154, allTimeCaught: 63)
-        let view = GameOverView(result: r, onPlayAgain: {}, onDone: {}).frame(width: 400, height: 600)
+        let view = GameOverView(result: r.summary, onPlayAgain: {}, onDone: {}).frame(width: 400, height: 600)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
         if let img = renderer.nsImage, let tiff = img.tiffRepresentation,
@@ -52,7 +101,7 @@ final class GameOverController: NSObject, NSWindowDelegate {
 }
 
 struct GameOverView: View {
-    let result: GiftStats.GameResult
+    let result: GameSummary
     let onPlayAgain: () -> Void
     let onDone: () -> Void
 
@@ -89,16 +138,13 @@ struct GameOverView: View {
             }
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                tile("trophy.fill", "\(result.bestGame)", "Best game")
-                tile("flame.fill", "\(result.bestStreak)", "Longest streak")
-                tile("clock.fill", time, "Time played")
-                tile("hand.raised.fill", "\(result.impsChased)", "Yetis chased off")
-                tile("gift.fill", "\(result.stolen)", "Gifts stolen")
-                tile("arrow.down.to.line", "\(result.missed)", "Gifts missed")
+                ForEach(result.tiles.indices, id: \.self) { i in
+                    tile(result.tiles[i].symbol, result.tiles[i].value, result.tiles[i].label)
+                }
             }
             .padding(.horizontal, 22)
 
-            Text("All-time gifts caught: \(result.allTimeCaught)")
+            Text(result.footer)
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundColor(lilac)
 
@@ -133,11 +179,6 @@ struct GameOverView: View {
             Circle().stroke(cream, lineWidth: 7).frame(width: 34, height: 34)
             Circle().fill(cream).frame(width: 9, height: 9).offset(x: -6, y: 8)   // looking down
         }
-    }
-
-    private var time: String {
-        let m = result.seconds / 60, s = result.seconds % 60
-        return m > 0 ? "\(m)m \(s)s" : "\(s)s"
     }
 
     private func tile(_ symbol: String, _ value: String, _ label: String) -> some View {
