@@ -155,14 +155,18 @@ struct GameOverView: View {
                         .frame(maxWidth: .infinity).padding(.vertical, 11)
                         .foregroundColor(cream)
                         .background(RoundedRectangle(cornerRadius: 12).stroke(lilac.opacity(0.6), lineWidth: 1.5))
+                        // The button is only an outline, so make its whole inside clickable, not just the word.
+                        .contentShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)     // Esc also closes the card
                 Button(action: onPlayAgain) {
                     Text("Play Again")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .frame(maxWidth: .infinity).padding(.vertical, 11)
                         .foregroundColor(plum)
                         .background(RoundedRectangle(cornerRadius: 12).fill(cream))
+                        .contentShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.defaultAction)
