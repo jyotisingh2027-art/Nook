@@ -15,7 +15,7 @@ final class WinterVisitors {
 
     private var visitors: [Visitor] = []
     private var clock: Double = 0
-    private var nextAnimalAt = Double.random(in: 10...20)    // the first visitor comes fairly soon
+    private var nextAnimalAt = Double.random(in: 6...12)     // the first visitor comes soon
     private var nextShovelCheckAt = 6.0
     private var shovellerRestUntil = 0.0
     private var checkSettingAt = 0.0
@@ -36,9 +36,15 @@ final class WinterVisitors {
         let piles = self.piles()
 
         if enabled {
+            // Animals come by regularly: a new one every 12–30 seconds, up to two groups at once.
+            // If there's no room for one right now, try again in a few seconds instead of waiting.
             if clock >= nextAnimalAt {
-                nextAnimalAt = clock + (demo ? 8 : Double.random(in: 28...75))
-                if !visitors.contains(where: { $0.isAnimal }) { spawnAnimal(piles, visibleTop: visibleTop) }
+                let groups = visitors.filter { $0.isAnimal && !$0.isYoung }.count
+                if groups < 2, spawnAnimal(piles, visibleTop: visibleTop) {
+                    nextAnimalAt = clock + (demo ? 8 : Double.random(in: 12...30))
+                } else {
+                    nextAnimalAt = clock + 3
+                }
             }
             if clock >= nextShovelCheckAt {
                 nextShovelCheckAt = clock + 2
@@ -92,9 +98,16 @@ final class WinterVisitors {
         return list.randomElement()
     }
 
-    private func spawnAnimal(_ piles: [SurfaceKey: SnowPile], visibleTop: CGFloat) {
-        if Double.random(in: 0...1) < 0.6 {
-            guard let pile = pick(usablePiles(piles, minWidth: 300, headroom: 100, visibleTop: visibleTop)) else { return }
+    /// Sends in a reindeer (sometimes with a youngster) or a bunny, preferring a surface nobody's on.
+    /// Returns false if there was nowhere for it to go.
+    private func spawnAnimal(_ piles: [SurfaceKey: SnowPile], visibleTop: CGFloat) -> Bool {
+        let busy = Set(visitors.filter { $0.isAnimal }.map { $0.key })
+        func freeFirst(_ list: [SnowPile]) -> [SnowPile] {
+            let free = list.filter { !busy.contains($0.key) }
+            return free.isEmpty ? list : free
+        }
+        if Double.random(in: 0...1) < 0.6,
+           let pile = pick(freeFirst(usablePiles(piles, minWidth: 300, headroom: 100, visibleTop: visibleTop))) {
             let dir: CGFloat = Bool.random() ? 1 : -1
             let roll = Double.random(in: 0...1)
             let gait: Visitor.Gait = roll < 0.35 ? .walk : (roll < 0.65 ? .run : .wander)
@@ -112,11 +125,13 @@ final class WinterVisitors {
                 young.pauseLength = pause
                 add(young, size: CGSize(width: VisitorArt.reindeerSize.width * 0.72, height: VisitorArt.reindeerSize.height * 0.72))
             }
-        } else {
-            guard let pile = pick(usablePiles(piles, minWidth: 160, headroom: 50, visibleTop: visibleTop)) else { return }
-            let v = Visitor(kind: .bunny, key: pile.key, pile: pile, dir: Bool.random() ? 1 : -1, gait: .walk)
-            add(v, size: VisitorArt.bunnyDisplaySize)
+            return true
         }
+        // A bunny needs less room, so it's also the fallback when a reindeer can't fit anywhere.
+        guard let pile = pick(freeFirst(usablePiles(piles, minWidth: 160, headroom: 50, visibleTop: visibleTop))) else { return false }
+        let v = Visitor(kind: .bunny, key: pile.key, pile: pile, dir: Bool.random() ? 1 : -1, gait: .walk)
+        add(v, size: VisitorArt.bunnyDisplaySize)
+        return true
     }
 
     /// Someone comes to clear the deepest snow as soon as it starts piling up. Long stretches
@@ -445,6 +460,7 @@ private final class Visitor {
     }
     /// The shoveller and the snow plough: only one of them works at a time.
     var isWorker: Bool { !isAnimal }
+    var isYoung: Bool { if case .reindeer(young: true) = kind { return true } else { return false } }
 
     var speed: CGFloat {
         switch kind {
