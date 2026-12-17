@@ -30,14 +30,16 @@ final class GiftLayer: SKNode {
         var pos: CGPoint          // where its feet are
         var walked: CGFloat = 0   // drives the step animation
         var targetID: Int?        // the gift it's going for; it picks a new one if that gift is caught
-        let homeX: CGFloat
-        let pace: CGFloat         // each yeti walks at a slightly different speed
+        let pace: CGFloat         // each yeti moves at a slightly different speed
         var state = ImpState.sneaking
         var waited: CGFloat = 0   // time spent with no gift to chase
         var vel = CGVector.zero
         var carried: Gift?
-        init(pos: CGPoint, homeX: CGFloat, pace: CGFloat) {
-            self.pos = pos; self.homeX = homeX; self.pace = pace
+        var exit = CGPoint.zero   // where it runs off the screen
+        var bob: CGFloat = 0      // drives its bounding leaps while it's off the ground
+        var puffTimer: CGFloat = 0
+        init(pos: CGPoint, pace: CGFloat) {
+            self.pos = pos; self.pace = pace
         }
         var bodyCentre: CGPoint { CGPoint(x: pos.x, y: pos.y + 50) }
         /// How high it can reach with its arms up.
@@ -207,9 +209,10 @@ final class GiftLayer: SKNode {
         spawnImpIfDue(dt)
         for imp in imps { stepImp(imp, dt) }
 
-        let w = scene?.size.width ?? 2000
+        let w = scene?.size.width ?? 2000, h = scene?.size.height ?? 1200
         imps.removeAll { imp in
-            let gone = imp.pos.x < -100 || imp.pos.x > w + 100 || imp.node.alpha <= 0.01
+            let off = imp.pos.x < -110 || imp.pos.x > w + 110 || imp.pos.y > h + 150 || imp.pos.y < -260
+            let gone = (imp.state != .sneaking && off) || imp.node.alpha <= 0.01
             if gone {
                 imp.node.removeFromParent()
                 imp.carried?.node.removeFromParent()
@@ -228,10 +231,20 @@ final class GiftLayer: SKNode {
             impClock = 0.5          // try again shortly
             return
         }
-        // It stomps in from the side nearest the gift, along the ground (or the top of the Dock).
-        let homeX: CGFloat = target.pos.x < w / 2 ? -60 : w + 60
+        // It can burst in from anywhere: either side at any height, down from the top, or along the bottom.
+        let h = scene?.size.height ?? 900
+        let top = (scene as? SeasonScene)?.visibleTop ?? h
+        let start: CGPoint
+        switch Int.random(in: 0..<10) {
+        case 0..<3: start = CGPoint(x: -70, y: CGFloat.random(in: (h * 0.15)...(top * 0.8)))
+        case 3..<6: start = CGPoint(x: w + 70, y: CGFloat.random(in: (h * 0.15)...(top * 0.8)))
+        case 6..<8: start = CGPoint(x: CGFloat.random(in: (w * 0.1)...(w * 0.9)), y: h + 60)
+        default:
+            let x: CGFloat = target.pos.x < w / 2 ? -70 : w + 70
+            start = CGPoint(x: x, y: floorY(at: x))
+        }
         let score = CGFloat(GiftStats.shared.score)
-        let i = Imp(pos: CGPoint(x: homeX, y: floorY(at: homeX)), homeX: homeX, pace: CGFloat.random(in: 0.9...1.15))
+        let i = Imp(pos: start, pace: CGFloat.random(in: 0.9...1.15))
         i.targetID = target.id
         i.node.size = CGSize(width: FrostImpArt.size.width * 1.25, height: FrostImpArt.size.height * 1.25)
         i.node.anchorPoint = CGPoint(x: 0.5, y: 0.02)
@@ -261,15 +274,33 @@ final class GiftLayer: SKNode {
         g.pos.y + (x.map { abs(g.pos.x - $0) * 0.6 } ?? 0)
     }
 
-    private func stepImp(_ imp: Imp, _ dt: CGFloat) {
-        let homeDir: CGFloat = imp.homeX < 0 ? -1 : 1
+    /// The nearest way off the screen from here.
+    private func nearestExit(from p: CGPoint) -> CGPoint {
+        let w = scene?.size.width ?? 2000, h = scene?.size.height ?? 1200
+        let options = [CGPoint(x: -140, y: p.y), CGPoint(x: w + 140, y: p.y), CGPoint(x: p.x, y: h + 180)]
+        return options.min { hypot($0.x - p.x, $0.y - p.y) < hypot($1.x - p.x, $1.y - p.y) }!
+    }
 
-        func walk(_ dx: CGFloat, carrying: Bool = false) {
-            imp.pos.x += dx
-            imp.walked += abs(dx)
-            let k = Int(imp.walked / 11) % 4
-            imp.node.texture = FrostImpArt.texture(carrying ? .carry(k) : .walk(k))
+    /// Moves a yeti towards a point, bounding through the air when it's off the ground.
+    /// Returns how far is left to go.
+    @discardableResult
+    private func move(_ imp: Imp, towards target: CGPoint, speed: CGFloat, dt: CGFloat, carrying: Bool = false) -> CGFloat {
+        let dx = target.x - imp.pos.x, dy = target.y - imp.pos.y
+        let dist = hypot(dx, dy)
+        let step = min(dist, speed * dt)
+        if dist > 0.5 {
+            imp.pos.x += dx / dist * step
+            imp.pos.y += dy / dist * step
         }
+        imp.walked += step
+        let k = Int(imp.walked / 11) % 4
+        imp.node.texture = FrostImpArt.texture(carrying ? .carry(k) : .walk(k))
+        return dist - step
+    }
+
+    private func stepImp(_ imp: Imp, _ dt: CGFloat) {
+        let top = ((scene as? SeasonScene)?.visibleTop ?? (scene?.size.height ?? 900)) - 110
+        let baseSpeed = min(230, 150 + CGFloat(GiftStats.shared.score) * 1.6) * imp.pace * (energySaving ? 0.9 : 1)
 
         switch imp.state {
         case .sneaking:
@@ -284,24 +315,25 @@ final class GiftLayer: SKNode {
                 imp.waited += dt
                 if imp.waited > 3.5 {
                     imp.state = .leaving
+                    imp.exit = nearestExit(from: imp.pos)
                     floatText("Hmph!", at: CGPoint(x: imp.pos.x, y: imp.pos.y + 120), size: 18)
                 }
                 break
             }
             imp.waited = 0
-            let dx = g.pos.x - imp.pos.x
-            if abs(dx) > 14 {
-                let speed = min(175, 95 + CGFloat(GiftStats.shared.score) * 1.6) * imp.pace * (energySaving ? 0.9 : 1)
-                walk(dx < 0 ? -min(-dx, speed * dt) : min(dx, speed * dt))
-            } else {
-                imp.node.texture = FrostImpArt.texture(.reach)
-            }
-            // Under the gift with its arms up: if the gift drops into its hands, it's gone.
-            if abs(dx) < 36, g.pos.y - g.halfHeight <= imp.pos.y + Imp.reach {
+            // Get under the gift with arms up, a little below it so it drops into its hands.
+            var spot = CGPoint(x: g.pos.x, y: g.pos.y - g.halfHeight - Imp.reach + 6 - g.fallSpeed * 0.35)
+            spot.y = min(max(spot.y, floorY(at: spot.x)), top)
+            let left = move(imp, towards: spot, speed: baseSpeed, dt: dt)
+            if left < 20 { imp.node.texture = FrostImpArt.texture(.reach) }
+            // Hands up and the gift right there: it's gone.
+            let hands = CGPoint(x: imp.pos.x, y: imp.pos.y + Imp.reach - 8)
+            if hypot(g.pos.x - hands.x, (g.pos.y - g.halfHeight) - hands.y) < 40 {
                 steal(g, by: imp)
+                imp.exit = nearestExit(from: imp.pos)
             }
         case .escaping:
-            walk(homeDir * 200 * dt, carrying: true)
+            move(imp, towards: imp.exit, speed: 230, dt: dt, carrying: true)
             if var c = imp.carried {
                 c.pos = CGPoint(x: imp.pos.x, y: imp.pos.y + Imp.reach + c.halfHeight - 12)
                 c.node.position = c.pos
@@ -309,16 +341,29 @@ final class GiftLayer: SKNode {
                 imp.carried = c
             }
         case .leaving:
-            walk(homeDir * 150 * dt)
+            move(imp, towards: imp.exit, speed: 170, dt: dt)
         case .shooed:
             imp.vel.dy -= 500 * dt
             imp.pos.x += imp.vel.dx * dt
             imp.pos.y += imp.vel.dy * dt
-            imp.node.zRotation += homeDir * -4 * dt
+            imp.node.zRotation += (imp.vel.dx < 0 ? 4 : -4) * dt
             imp.node.alpha = max(0, imp.node.alpha - dt * 0.8)
         }
-        if imp.state != .shooed { imp.pos.y = floorY(at: imp.pos.x) }
-        imp.node.position = imp.pos
+
+        // Off the ground it bounds along in little leaps, kicking up puffs of snow.
+        let airborne = imp.state != .shooed && imp.pos.y > floorY(at: imp.pos.x) + 6
+        var shown = imp.pos
+        if airborne {
+            imp.bob += dt * 9
+            shown.y += abs(sin(imp.bob)) * 14
+            imp.puffTimer -= dt
+            if imp.puffTimer <= 0 {
+                imp.puffTimer = 0.18
+                ModeEffects.burst(in: self, at: CGPoint(x: imp.pos.x, y: imp.pos.y + 4), count: 4,
+                                  colours: ModeEffects.snowColours, sizes: 3...6, distance: 8...22)
+            }
+        }
+        imp.node.position = shown
     }
 
     /// The yeti got there first: it grabs the gift and makes off with it.
@@ -336,7 +381,8 @@ final class GiftLayer: SKNode {
     private func shoo(_ imp: Imp) {
         imp.state = .shooed
         imp.node.texture = FrostImpArt.texture(.shooed)
-        imp.vel = CGVector(dx: (imp.homeX < 0 ? -1 : 1) * 180, dy: 260)
+        let w = scene?.size.width ?? 2000
+        imp.vel = CGVector(dx: (imp.pos.x < w / 2 ? -1 : 1) * 180, dy: 260)
         ModeEffects.burst(in: self, at: imp.bodyCentre, count: 16, colours: Self.iceColours, sizes: 4...9, distance: 30...80)
         GiftStats.shared.recordImpShooed()
         if var c = imp.carried {
