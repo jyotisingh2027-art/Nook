@@ -96,6 +96,12 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             item.state = settings.mode == mode ? .on : .off
             gameMenu.addItem(item)
         }
+        // Ski Run plays in its own window rather than on the desktop.
+        let ski = NSMenuItem(title: "Ski Run…", action: #selector(openSkiRun), keyEquivalent: "")
+        ski.target = self
+        let skiBest = SkiStats.shared.bestScore
+        ski.toolTip = skiBest > 0 ? "Race down a snowy mountain. Your best score: \(skiBest)" : "Race down a snowy mountain in its own window."
+        gameMenu.addItem(ski)
         if settings.mode.isGame {
             gameMenu.addItem(.separator())
             let pause = NSMenuItem(title: settings.gamePaused ? "Resume Game" : "Pause Game",
@@ -308,6 +314,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         Settings.shared.mode = .cozy
         if let summary { GameOverController.shared.show(summary) }
     }
+
+    @objc private func openSkiRun() { SkiRunController.shared.show() }
 
     @objc private func fitDockSnow() {
         let alert = NSAlert()
