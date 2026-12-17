@@ -172,28 +172,22 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         // Decorations
         let decoItem = NSMenuItem(title: "Decorations", action: nil, keyEquivalent: "")
         let decoMenu = NSMenu()
+        let store = DecorationStore.shared
+        // Every decoration and its varieties as pictures, shown as soon as you hover over Decorations.
+        let gallery = DecorationMenuGallery(maxHeight: min(620, (NSScreen.main?.visibleFrame.height ?? 900) - 160))
+        gallery.onPick = { kind, options in
+            var draft = PlacedDecoration(kind: kind, x: 0, y: 0)
+            draft.options = options
+            DecorationStore.shared.place(draft)
+            DecorationEditorController.shared.show()
+        }
+        let galleryItem = NSMenuItem()
+        galleryItem.view = gallery
+        decoMenu.addItem(galleryItem)
+        decoMenu.addItem(.separator())
         let openPanel = NSMenuItem(title: "Open Decorations Panel…", action: #selector(openDecorations), keyEquivalent: "")
         openPanel.target = self
         decoMenu.addItem(openPanel)
-        decoMenu.addItem(.separator())
-        let store = DecorationStore.shared
-        for kind in DecorationKind.allCases where kind.group == .builders {
-            decoMenu.addItem(addItem(kind))
-        }
-        let moreItem = NSMenuItem(title: "Add Decoration", action: nil, keyEquivalent: "")
-        let moreMenu = NSMenu()
-        for kind in DecorationKind.allCases where kind.group != .builders {
-            let item = addItem(kind)
-            if !store.isUnlocked(kind) {
-                item.title = "\(kind.title) (locked)"
-                item.action = nil
-                item.isEnabled = false
-            }
-            moreMenu.addItem(item)
-        }
-        moreItem.submenu = moreMenu
-        decoMenu.addItem(moreItem)
-        decoMenu.addItem(.separator())
         let hide = NSMenuItem(title: "Hide Decorations", action: #selector(toggleDecorations), keyEquivalent: "")
         hide.target = self
         hide.state = store.isHidden ? .on : .off
@@ -268,21 +262,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         Settings.shared.snowAmount = amount
     }
 
-    private func addItem(_ kind: DecorationKind) -> NSMenuItem {
-        let item = NSMenuItem(title: "Add \(kind.title)", action: #selector(addDecoration(_:)), keyEquivalent: "")
-        item.target = self
-        item.representedObject = kind.rawValue
-        item.image = NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil)
-        return item
-    }
-
     @objc private func openDecorations() { DecorationEditorController.shared.show() }
-
-    @objc private func addDecoration(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let kind = DecorationKind(rawValue: raw) else { return }
-        DecorationStore.shared.add(kind)
-        DecorationEditorController.shared.show()
-    }
 
     @objc private func toggleDecorations() { DecorationStore.shared.isHidden.toggle() }
 
