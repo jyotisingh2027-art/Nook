@@ -9,6 +9,8 @@ final class DecorationMenuGallery: NSView {
 
     /// Called with the decoration and its starting options when a picture is clicked.
     var onPick: ((DecorationKind, [String: String]) -> Void)?
+    /// Called when "Style your decorations" is clicked.
+    var onOpenEditor: (() -> Void)?
 
     private let scroll = NSScrollView()
     private let content = GalleryContent()
@@ -17,7 +19,8 @@ final class DecorationMenuGallery: NSView {
     init(maxHeight: CGFloat) {
         super.init(frame: .zero)
         content.layoutTiles(width: Self.width - 16)
-        content.onPick = { [weak self] kind, options in self?.pick(kind, options) }
+        content.onPick = { [weak self] kind, options in self?.closeMenu { self?.onPick?(kind, options) } }
+        content.onOpenEditor = { [weak self] in self?.closeMenu { self?.onOpenEditor?() } }
         let height = min(content.frame.height, maxHeight)
         frame = NSRect(x: 0, y: 0, width: Self.width, height: height)
 
@@ -32,13 +35,12 @@ final class DecorationMenuGallery: NSView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    private func pick(_ kind: DecorationKind, _ options: [String: String]) {
-        // Close the whole menu, then add the decoration.
+    /// Closes the whole menu, then does the thing that was clicked.
+    private func closeMenu(then action: @escaping () -> Void) {
         var menu = enclosingMenuItem?.menu
         while let parent = menu?.supermenu { menu = parent }
         menu?.cancelTracking()
-        let handler = onPick
-        DispatchQueue.main.async { handler?(kind, options) }
+        DispatchQueue.main.async(execute: action)
     }
 }
 
@@ -59,8 +61,12 @@ private final class GalleryContent: NSView {
     }
 
     var onPick: ((DecorationKind, [String: String]) -> Void)?
+    var onOpenEditor: (() -> Void)?
 
     private var tiles: [Tile] = []
+    /// The wide "Style your decorations" button at the top of Build Your Own.
+    private var editorButton = NSRect.zero
+    private var editorHovered = false
     private var lines: [Line] = []
     private var hovered: Int?
 
@@ -79,6 +85,11 @@ private final class GalleryContent: NSView {
         for group in DecorationKind.Group.allCases {
             lines.append(.heading(group.rawValue, NSRect(x: 14, y: y, width: width - 28, height: 22)))
             y += 26
+            if group == .builders {
+                // Styling what's already on the desktop (toppers, hats, scarves, lights…) lives here too.
+                editorButton = NSRect(x: 12, y: y, width: width - 24, height: 34)
+                y += 34 + 10
+            }
             for kind in DecorationKind.allCases where kind.group == group {
                 lines.append(.kindTitle(kind.title, NSRect(x: 16, y: y, width: width - 32, height: 16)))
                 y += 18
@@ -125,6 +136,20 @@ private final class GalleryContent: NSView {
                 guard r.intersects(dirtyRect) else { continue }
                 (text as NSString).draw(in: r, withAttributes: titleAttrs)
             }
+        }
+
+        if editorButton.intersects(dirtyRect) {
+            let b = NSBezierPath(roundedRect: editorButton, xRadius: 9, yRadius: 9)
+            NSColor.controlAccentColor.withAlphaComponent(editorHovered ? 0.32 : 0.16).setFill()
+            b.fill()
+            if let pen = NSImage(systemSymbolName: "paintbrush.pointed.fill", accessibilityDescription: nil) {
+                pen.draw(in: NSRect(x: editorButton.minX + 12, y: editorButton.midY - 8, width: 16, height: 16),
+                         from: .zero, operation: .sourceOver, fraction: 0.85, respectFlipped: true, hints: nil)
+            }
+            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12.5, weight: .semibold),
+                                                        .foregroundColor: NSColor.labelColor]
+            ("Style your decorations: toppers, hats, scarves, lights and more" as NSString)
+                .draw(at: NSPoint(x: editorButton.minX + 36, y: editorButton.midY - 8), withAttributes: attrs)
         }
 
         let para = NSMutableParagraphStyle()
@@ -180,11 +205,23 @@ private final class GalleryContent: NSView {
         toolTip = t.map { $0.locked ? "\($0.kind.title): catch gifts to unlock" : "Add \($0.kind.title) (\($0.label))" }
     }
 
-    override func mouseMoved(with event: NSEvent) { setHovered(tileIndex(at: event)) }
-    override func mouseExited(with event: NSEvent) { setHovered(nil) }
-    override func mouseDown(with event: NSEvent) { setHovered(tileIndex(at: event)) }
+    private func overEditorButton(_ event: NSEvent) -> Bool {
+        editorButton.contains(convert(event.locationInWindow, from: nil))
+    }
+
+    private func updateEditorHover(_ event: NSEvent?) {
+        let over = event.map { overEditorButton($0) } ?? false
+        guard over != editorHovered else { return }
+        editorHovered = over
+        setNeedsDisplay(editorButton.insetBy(dx: -2, dy: -2))
+    }
+
+    override func mouseMoved(with event: NSEvent) { setHovered(tileIndex(at: event)); updateEditorHover(event) }
+    override func mouseExited(with event: NSEvent) { setHovered(nil); updateEditorHover(nil) }
+    override func mouseDown(with event: NSEvent) { setHovered(tileIndex(at: event)); updateEditorHover(event) }
 
     override func mouseUp(with event: NSEvent) {
+        if overEditorButton(event) { onOpenEditor?(); return }
         guard let i = tileIndex(at: event), !tiles[i].locked else { return }
         onPick?(tiles[i].kind, tiles[i].options)
     }

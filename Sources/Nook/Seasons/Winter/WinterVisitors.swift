@@ -231,8 +231,8 @@ final class WinterVisitors {
         let ground = pile.origin.y + feetHeight(pile, x: x) - 2.5
         v.pos = CGPoint(x: x, y: ground + bounce)
         v.node.position = v.pos
-        let covered = isCovered(CGPoint(x: x, y: ground + v.node.size.height * 0.5))
-        if v.node.isHidden != covered { v.node.isHidden = covered }
+        // Visitors stay in sight even when a window is moved over where they are.
+        if v.node.isHidden { v.node.isHidden = false }
         return true
     }
 

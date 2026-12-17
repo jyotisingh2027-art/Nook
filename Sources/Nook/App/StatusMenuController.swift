@@ -181,13 +181,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             DecorationStore.shared.place(draft)
             DecorationEditorController.shared.show()
         }
+        gallery.onOpenEditor = { DecorationEditorController.shared.show() }
         let galleryItem = NSMenuItem()
         galleryItem.view = gallery
         decoMenu.addItem(galleryItem)
         decoMenu.addItem(.separator())
-        let openPanel = NSMenuItem(title: "Open Decorations Panel…", action: #selector(openDecorations), keyEquivalent: "")
-        openPanel.target = self
-        decoMenu.addItem(openPanel)
         let hide = NSMenuItem(title: "Hide Decorations", action: #selector(toggleDecorations), keyEquivalent: "")
         hide.target = self
         hide.state = store.isHidden ? .on : .off
@@ -261,8 +259,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         guard let raw = sender.representedObject as? String, let amount = SnowAmount(rawValue: raw) else { return }
         Settings.shared.snowAmount = amount
     }
-
-    @objc private func openDecorations() { DecorationEditorController.shared.show() }
 
     @objc private func toggleDecorations() { DecorationStore.shared.isHidden.toggle() }
 
