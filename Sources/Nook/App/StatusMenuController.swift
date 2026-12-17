@@ -97,7 +97,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             gameMenu.addItem(item)
         }
         // Ski Run plays in its own window rather than on the desktop.
-        let ski = NSMenuItem(title: "Ski Run…", action: #selector(openSkiRun), keyEquivalent: "")
+        let ski = NSMenuItem(title: "Ski Run", action: #selector(openSkiRun), keyEquivalent: "")
         ski.target = self
         let skiBest = SkiStats.shared.bestScore
         ski.toolTip = skiBest > 0 ? "Race down a snowy mountain. Your best score: \(skiBest)" : "Race down a snowy mountain in its own window."
