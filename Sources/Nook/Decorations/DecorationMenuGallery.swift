@@ -106,7 +106,8 @@ private final class GalleryContent: NSView {
                 let rows = (variants.count + columns - 1) / columns
                 y += CGFloat(rows) * (Self.tileSize.height + Self.gap) + 4
             }
-            if group == .extras {
+            // Only mention unlocking while something is actually still locked.
+            if group == .extras, DecorationKind.allCases.contains(where: { $0.group == .extras && !store.isUnlocked($0) }) {
                 lines.append(.kindTitle("Catch gifts in Catch the Gift to unlock the locked ones.", NSRect(x: 16, y: y, width: width - 32, height: 16)))
                 y += 20
             }
