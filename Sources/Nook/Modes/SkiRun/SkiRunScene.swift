@@ -1,48 +1,61 @@
 import AppKit
 import SpriteKit
 
-/// Ski Run: race down a snowy mountain while it snows. Steer with the mouse or the arrow keys,
-/// dodge pines and rocks, fly off jumps, ski through slalom gates, grab gifts, and stay ahead
-/// of the yeti. Three lives; the run gets faster the further you go.
+/// Ski Run: race down a snowy mountain while it snows. You see your skier from behind as they
+/// head down the slope towards the mountains on the horizon. Steer with the mouse or the arrow
+/// keys, dodge pines and rocks, fly off jumps, ski through slalom gates, grab gifts, and stay
+/// ahead of the yeti chasing you from behind. Three lives; the run speeds up as you go.
 ///
-/// The camera looks down the slope from above. The skier stays near the top of the window and
-/// the mountain scrolls up past them. Positions down the mountain ("wy") are in points; 8 points
-/// make a metre.
+/// The slope is drawn in simple 3D: every thing on it has a sideways position `x` (the run is
+/// about 560 units wide) and a distance down the mountain `wy`. The camera sits a little behind
+/// and above the skier, and things are scaled and placed by how far ahead of the camera they are.
+/// 8 units make a metre.
 final class SkiRunScene: SKScene {
 
     private enum State { case title, playing, paused, over }
-    private enum Kind { case pine, bigPine, rock, mogul, ramp, gate, gift, drift }
+    private enum Kind { case pine, bigPine, rock, mogul, ramp, gate, flag, gift, drift, track }
 
     private final class Thing {
         let kind: Kind
         let node: SKNode
         let x: CGFloat
         let wy: CGFloat
+        let baseSize: CGSize
         var used = false
-        init(kind: Kind, node: SKNode, x: CGFloat, wy: CGFloat) {
-            self.kind = kind; self.node = node; self.x = x; self.wy = wy
+        init(kind: Kind, node: SKNode, x: CGFloat, wy: CGFloat, baseSize: CGSize) {
+            self.kind = kind; self.node = node; self.x = x; self.wy = wy; self.baseSize = baseSize
         }
     }
 
     private static let pointsPerMetre: CGFloat = 8
     private static let maxLives = 3
     private static let gateHalfGap: CGFloat = 70
+    /// How far behind the skier the camera is, and how far ahead you can see.
+    private static let camBack: CGFloat = 120
+    private static let viewDistance: CGFloat = 2600
+    /// The skier may go this far either side of the middle; pines line the run beyond it.
+    private static let runHalfWidth: CGFloat = 270
 
     private var state = State.title
     private var lastTime: TimeInterval = 0
 
     // Layers
+    private let backdrop = SKNode()       // sky, mountains, slope
     private let world = SKNode()          // everything on the slope, including the skier
-    private let snowLayer = SKNode()      // falling snow, in front of everything
+    private let snowLayer = SKNode()      // falling snow
     private let hudLayer = SKNode()
     private let overlayLayer = SKNode()   // title, pause and game over cards (snow falls in front)
+
+    private let sky = SKSpriteNode(texture: SkiArt.horizon.texture)
+    private let slope = SKSpriteNode(texture: SkiArt.slope.texture)
 
     // The skier
     private let skier = SKSpriteNode(texture: SkiArt.skier(.ski).texture)
     private let skierShadow = SKSpriteNode(texture: SkiArt.shadow.texture)
     private var skierX: CGFloat = 0
-    private var distance: CGFloat = 0     // how far down the mountain, in points
-    private var skiSpeed: CGFloat = 0   // along the slope, points per second
+    private var camX: CGFloat = 0
+    private var distance: CGFloat = 0     // how far down the mountain the skier is
+    private var skiSpeed: CGFloat = 0     // along the slope, units per second
     private var steer: CGFloat = 0        // -1 hard left … 1 hard right
     private var airT: CGFloat = 0         // time left in the air
     private var airDuration: CGFloat = 1
@@ -57,15 +70,16 @@ final class SkiRunScene: SKScene {
     private var bonus = 0
     private var gatesInARow = 0
     private var things: [Thing] = []
-    private var tracks: [(node: SKSpriteNode, wy: CGFloat)] = []
     private var nextRowWY: CGFloat = 0
 
-    // The yeti
+    // The yeti, chasing from behind
     private var yeti: SKSpriteNode?
-    private var yetiPos = CGPoint.zero    // in window coordinates
+    private var yetiX: CGFloat = 0
+    private var yetiWY: CGFloat = 0
     private var yetiT: CGFloat = 0
     private var yetiLeaving = false
     private var nextYetiMetres: CGFloat = 1500
+    private let yetiWarning = SkiRunScene.label(size: 22, align: .center)
 
     // Input
     private var keys = Set<UInt16>()
@@ -80,30 +94,54 @@ final class SkiRunScene: SKScene {
 
     private var metres: CGFloat { distance / Self.pointsPerMetre }
     private var score: Int { Int(metres) + bonus }
-    /// The skier's height on screen: near the top, so you can see what's coming.
-    private var skierScreenY: CGFloat { size.height * 0.7 }
+
+    // MARK: - The camera
+
+    /// Where the horizon is, from the bottom of the window.
+    private var horizonY: CGFloat { size.height * 0.58 }
+    /// Where the skier's skis touch the snow on screen.
+    private var skierGroundY: CGFloat { size.height * 0.12 }
+    /// Size of things at the skier's distance, relative to their drawings.
+    private var nearScale: CGFloat { max(1.2, size.height / 720 * 1.9) }
+
+    /// Screen position and size factor for something `dz` units in front of the camera.
+    private func project(x: CGFloat, dz: CGFloat) -> (point: CGPoint, scale: CGFloat) {
+        let k = Self.camBack / dz
+        let lateral = size.width / 560 * k
+        let y = horizonY - (horizonY - skierGroundY) * k
+        return (CGPoint(x: size.width / 2 + (x - camX) * lateral, y: y), nearScale * k)
+    }
+
+    private var cameraWY: CGFloat { distance - Self.camBack }
 
     // MARK: - Setup
 
     override func didMove(to view: SKView) {
         backgroundColor = NSColor(red: 0.95, green: 0.97, blue: 1, alpha: 1)
         guard world.parent == nil else { layout(); return }
+        backdrop.zPosition = -30_000       // behind everything on the slope (nearer things have higher z)
         world.zPosition = 10
         snowLayer.zPosition = 40
         hudLayer.zPosition = 50
-        overlayLayer.zPosition = 35       // under the falling snow, so it snows on the mountain
-        [world, snowLayer, hudLayer, overlayLayer].forEach { addChild($0) }
+        overlayLayer.zPosition = 35
+        [backdrop, world, snowLayer, hudLayer, overlayLayer].forEach { addChild($0) }
 
-        skierShadow.size = SkiArt.shadow.size
+        sky.anchorPoint = CGPoint(x: 0.5, y: 0)
+        slope.anchorPoint = CGPoint(x: 0.5, y: 0)
+        backdrop.addChild(sky)
+        backdrop.addChild(slope)
+
         skierShadow.alpha = 0
         world.addChild(skierShadow)
-        skier.size = SkiArt.skierSize
         skier.anchorPoint = CGPoint(x: SkiArt.skierFeet.x / SkiArt.skierSize.width, y: SkiArt.skierFeet.y / SkiArt.skierSize.height)
         skier.isHidden = true
         world.addChild(skier)
 
         hudLayer.addChild(distanceLabel)
         hudLayer.addChild(speedLabel)
+        yetiWarning.fontColor = NSColor(red: 0.85, green: 0.15, blue: 0.2, alpha: 1)
+        yetiWarning.isHidden = true
+        hudLayer.addChild(yetiWarning)
         hudLayer.isHidden = true
 
         makeSnowfall()
@@ -117,15 +155,23 @@ final class SkiRunScene: SKScene {
 
     private func layout() {
         guard size.width > 10 else { return }
-        world.position = CGPoint(x: 0, y: skierScreenY + distance)
+        // The sky picture is wide; it covers the window above the horizon and slides as you steer.
+        let art = SkiArt.horizon.size
+        let k = max(size.width * 1.4 / art.width, (size.height - horizonY + 4) / art.height)
+        sky.size = CGSize(width: art.width * k, height: art.height * k)
+        sky.position = CGPoint(x: size.width / 2 - camX * 0.25, y: horizonY - 2)
+        slope.size = CGSize(width: size.width + 4, height: horizonY)
+        slope.position = CGPoint(x: size.width / 2, y: 0)
+
         hud?.position = CGPoint(x: size.width / 2, y: size.height - 30)
         distanceLabel.position = CGPoint(x: 20, y: size.height - 34)
         speedLabel.position = CGPoint(x: size.width - 20, y: size.height - 34)
+        yetiWarning.position = CGPoint(x: size.width / 2, y: 40)
         for child in overlayLayer.children { child.position = CGPoint(x: size.width / 2, y: size.height / 2) }
-        if let backdrop = overlayLayer.childNode(withName: "//backdrop") as? SKSpriteNode {
-            let art = SkiArt.mountain.size
-            let k = max(size.width / art.width, size.height / art.height)
-            backdrop.size = CGSize(width: art.width * k, height: art.height * k)
+        if let pic = overlayLayer.childNode(withName: "//backdrop") as? SKSpriteNode {
+            let m = SkiArt.mountain.size
+            let f = max(size.width / m.width, size.height / m.height)
+            pic.size = CGSize(width: m.width * f, height: m.height * f)
         }
     }
 
@@ -142,7 +188,7 @@ final class SkiRunScene: SKScene {
         spawnAhead()
         checkCollisions()
         stepYeti(dt)
-        cleanUp()
+        placeThings()
         refreshHUD()
     }
 
@@ -166,11 +212,11 @@ final class SkiRunScene: SKScene {
                 if lives <= 0 { endRun(); return }
                 skier.texture = SkiArt.skier(.ski).texture
             }
-            placeSkier()
+            placeSkier(dt)
             return
         }
 
-        // Where you want to go: towards the pointer, or with the arrow keys.
+        // Where you want to go: towards the pointer (left or right of the middle), or with the keys.
         let left = keys.contains(123) || keys.contains(0)
         let right = keys.contains(124) || keys.contains(2)
         let tuck = keys.contains(125) || keys.contains(1)
@@ -180,7 +226,7 @@ final class SkiRunScene: SKScene {
             mouseSteering = false
             target = (right ? 1 : 0) - (left ? 1 : 0)
         } else if mouseSteering, lastMouseX >= 0 {
-            target = max(-1, min(1, (lastMouseX - skierX) / 160))
+            target = max(-1, min(1, (lastMouseX - size.width / 2) / (size.width * 0.28)))
         }
         steer += (target - steer) * min(1, dt * 6)
 
@@ -189,75 +235,82 @@ final class SkiRunScene: SKScene {
         let wanted = base * (tuck ? 1.3 : 1) * (brake ? 0.5 : 1)
         skiSpeed += (wanted - skiSpeed) * min(1, dt * 1.2)
 
-        let down = skiSpeed * (1 - 0.45 * abs(steer))
-        skierX = max(24, min(size.width - 24, skierX + skiSpeed * steer * 0.75 * dt))
-        distance += down * dt
-        world.position = CGPoint(x: 0, y: skierScreenY + distance)
+        distance += skiSpeed * (1 - 0.3 * abs(steer)) * dt
+        skierX = max(-Self.runHalfWidth, min(Self.runHalfWidth, skierX + skiSpeed * steer * 0.6 * dt))
 
         if airT > 0 {
             airT = max(0, airT - dt)
             if airT == 0 { landed() }
         }
-
-        // Pose: in the air, tucked, or skiing.
-        if airT > 0 {
-            skier.texture = SkiArt.skier(.air).texture
-        } else {
-            skier.texture = SkiArt.skier(tuck ? .tuck : .ski).texture
-        }
+        skier.texture = SkiArt.skier(airT > 0 ? .air : (tuck ? .tuck : .ski)).texture
         // Blink while you can't crash again.
         skier.alpha = safeT > 0 && Int(safeT * 10) % 2 == 0 ? 0.45 : 1
 
-        // Ski tracks in the snow.
+        // Ski tracks stretch back towards you.
         trackTimer -= dt
         if airT == 0 && trackTimer <= 0 {
-            trackTimer = 0.022
-            let angle = steer * 0.7
-            for side in [-1, 1] as [CGFloat] {
-                let t = SKSpriteNode(texture: SkiArt.track.texture)
-                t.size = SkiArt.track.size
-                t.position = CGPoint(x: skierX + side * 7 * cos(angle), y: -distance + 4 + side * 7 * sin(angle))
-                t.zPosition = -1
-                world.addChild(t)
-                tracks.append((t, distance))
-            }
+            trackTimer = 0.03
+            for side in [-1, 1] as [CGFloat] { add(.track, x: skierX + side * 8, wy: distance - 2) }
         }
-        placeSkier()
+        placeSkier(dt)
     }
 
-    private func placeSkier() {
+    private func placeSkier(_ dt: CGFloat) {
+        // The camera follows the skier sideways, a little behind, so turns are easy to see.
+        camX += (skierX - camX) * min(1, dt * 3.5)
         let lift: CGFloat = airT > 0 ? sin(.pi * (1 - airT / airDuration)) * airPeak : 0
-        skier.position = CGPoint(x: skierX, y: -distance + lift)
-        skier.zRotation = crashT > 0 ? 0 : steer * 0.7
-        skier.setScale(1 + lift / 160)
-        skier.zPosition = depth(distance) + 0.00005
-        skierShadow.position = CGPoint(x: skierX, y: -distance - 2)
-        skierShadow.zPosition = skier.zPosition - 0.00002
+        let ground = project(x: skierX, dz: Self.camBack).point
+        skier.size = CGSize(width: SkiArt.skierSize.width * nearScale * 1.15, height: SkiArt.skierSize.height * nearScale * 1.15)
+        skier.position = CGPoint(x: ground.x, y: ground.y + lift)
+        skier.zRotation = crashT > 0 ? 0 : -steer * 0.35       // lean into the turn
+        skier.zPosition = -Self.camBack + 0.5
+        skierShadow.size = CGSize(width: SkiArt.shadow.size.width * nearScale, height: SkiArt.shadow.size.height * nearScale)
+        skierShadow.position = CGPoint(x: ground.x, y: ground.y - 2)
+        skierShadow.zPosition = -Self.camBack + 0.4
         skierShadow.alpha = airT > 0 ? 0.8 : 0
-        skierShadow.setScale(max(0.5, 1 - lift / 120))
+        skierShadow.setScale(max(0.5, 1 - lift / 160))
+        sky.position.x = size.width / 2 - camX * 0.25
     }
 
-    /// Things further down the slope are drawn in front of things higher up.
-    private func depth(_ wy: CGFloat) -> CGFloat { wy * 0.0001 }
+    /// Puts everything on the slope where the camera sees it this frame, and drops what's behind it.
+    private func placeThings() {
+        let camWY = cameraWY
+        things.removeAll { t in
+            let dz = t.wy - camWY
+            guard dz > 12 else { t.node.removeFromParent(); return true }
+            let v = project(x: t.x, dz: dz)
+            t.node.position = v.point
+            // Things rushing past right in front of the camera are capped so they don't fill the window.
+            let scale = min(v.scale, nearScale * (t.kind == .track ? 1.6 : 3))
+            if let s = t.node as? SKSpriteNode {
+                s.size = CGSize(width: t.baseSize.width * scale, height: t.baseSize.height * scale)
+            }
+            // Nearer things are drawn in front; tracks and drifts lie flat under everything.
+            t.node.zPosition = t.kind == .track || t.kind == .drift ? -10_000 - dz * 0.01 : -dz
+            // Things fade in out of the haze far away (a caught gift fades out on its own).
+            if !(t.used && t.kind == .gift) { t.node.alpha = min(1, (Self.viewDistance - dz) / 500) }
+            return false
+        }
+    }
 
     // MARK: - Jumping, crashing, scoring
 
     private func jump(duration: CGFloat, peak: CGFloat) {
         airT = duration
         airDuration = duration
-        airPeak = peak
+        airPeak = peak * nearScale / 1.9
     }
 
     /// A little puff of snow when you land.
     private func landed() {
-        ModeEffects.burst(in: self, at: CGPoint(x: skierX, y: skierScreenY + 4), count: 8,
-                          colours: ModeEffects.snowColours, sizes: 3...6, distance: 10...30)
+        ModeEffects.burst(in: self, at: CGPoint(x: skier.position.x, y: skierGroundY + 6), count: 8,
+                          colours: ModeEffects.snowColours, sizes: 3...7, distance: 12...36)
     }
 
     private func hop() {
         guard airT == 0, crashT <= 0, hopCooldown == 0 else { return }
         hopCooldown = 0.9
-        jump(duration: 0.45, peak: 20)
+        jump(duration: 0.45, peak: 34)
     }
 
     private func crash(_ message: String) {
@@ -268,8 +321,8 @@ final class SkiRunScene: SKScene {
         gatesInARow = 0
         lives -= 1
         skier.texture = SkiArt.skier(.crash).texture
-        ModeEffects.burst(in: self, at: CGPoint(x: skierX, y: skierScreenY + 10), count: 18,
-                          colours: ModeEffects.snowColours, sizes: 4...10, distance: 25...80)
+        ModeEffects.burst(in: self, at: CGPoint(x: skier.position.x, y: skierGroundY + 30), count: 20,
+                          colours: ModeEffects.snowColours, sizes: 5...12, distance: 30...100)
         let left = lives == 0 ? "No lives left!" : (lives == 1 ? "Last life!" : "\(lives) lives left")
         popup("\(message)  ·  \(left)", size: 22)
     }
@@ -280,40 +333,40 @@ final class SkiRunScene: SKScene {
     }
 
     private func popup(_ text: String, size: CGFloat, hold: TimeInterval = 0.5) {
-        ModeEffects.floatText(in: self, text, at: CGPoint(x: skierX, y: skierScreenY + 70), size: size, hold: hold,
-                              screenWidth: self.size.width)
+        ModeEffects.floatText(in: self, text, at: CGPoint(x: self.size.width / 2, y: skierGroundY + 150 * nearScale / 1.9),
+                              size: size, hold: hold, screenWidth: self.size.width)
     }
 
     private func checkCollisions() {
         guard crashT <= 0 else { return }
         let inAir = airT > 0
         for t in things where !t.used {
-            let dy = t.wy - distance          // positive: still below the skier
+            let dy = t.wy - distance          // positive: still ahead of the skier
             guard dy > -30, dy < 40 else { continue }
             let dx = t.x - skierX
             switch t.kind {
             case .pine, .bigPine:
-                let reach: CGFloat = t.kind == .bigPine ? 15 : 12
-                if !inAir, safeT == 0, abs(dx) < reach, dy > -8, dy < 12 { t.used = true; crash("Thwack! A tree") }
+                let reach: CGFloat = t.kind == .bigPine ? 16 : 13
+                if !inAir, safeT == 0, abs(dx) < reach, dy > -6, dy < 10 { t.used = true; crash("Thwack! A tree") }
             case .rock:
-                if !inAir, safeT == 0, abs(dx) < 16, dy > -6, dy < 9 { t.used = true; crash("Ouch! A rock") }
+                if !inAir, safeT == 0, abs(dx) < 17, dy > -6, dy < 9 { t.used = true; crash("Ouch! A rock") }
             case .mogul:
                 if !inAir, abs(dx) < 20, abs(dy) < 8 {
                     t.used = true
                     skiSpeed *= 0.82
-                    jump(duration: 0.25, peak: 9)
+                    jump(duration: 0.25, peak: 12)
                 }
             case .ramp:
                 if !inAir, abs(dx) < 28, dy > -4, dy < 14 {
                     t.used = true
-                    jump(duration: 1.0, peak: 56)
+                    jump(duration: 1.0, peak: 80)
                     addPoints(50, "Big air!")
                 }
             case .gift:
-                if abs(dx) < 22, abs(dy - 10) < 20 {
+                if abs(dx) < 24, abs(dy) < 18 {
                     t.used = true
-                    t.node.run(.sequence([.group([.scale(to: 1.6, duration: 0.2), .fadeOut(withDuration: 0.2)]), .removeFromParent()]))
-                    ModeEffects.burst(in: self, at: CGPoint(x: t.x, y: skierScreenY - dy + 10), count: 14)
+                    t.node.run(.sequence([.fadeOut(withDuration: 0.2), .removeFromParent()]))
+                    ModeEffects.burst(in: self, at: CGPoint(x: skier.position.x, y: skier.position.y + 40), count: 14)
                     addPoints(30, "Gift!")
                 }
             case .gate:
@@ -328,7 +381,7 @@ final class SkiRunScene: SKScene {
                         popup("Missed the gate", size: 18)
                     }
                 }
-            case .drift:
+            case .flag, .drift, .track:
                 break
             }
         }
@@ -336,10 +389,10 @@ final class SkiRunScene: SKScene {
 
     // MARK: - The slope
 
-    /// Adds rows of trees, rocks, bumps, jumps, gates and gifts just below the bottom of the window.
+    /// Adds rows of trees, rocks, bumps, jumps, gates and gifts far ahead, where they appear out of the haze.
     private func spawnAhead() {
-        let bottomWY = distance + skierScreenY + 80
-        while nextRowWY < bottomWY {
+        let farWY = distance + Self.viewDistance
+        while nextRowWY < farWY {
             spawnRow(at: nextRowWY)
             let crowd = max(0.5, 1 - metres / 6000)
             nextRowWY += CGFloat.random(in: 60...130) * crowd
@@ -347,41 +400,41 @@ final class SkiRunScene: SKScene {
     }
 
     private func spawnRow(at wy: CGFloat) {
-        let w = size.width
+        let edge = Self.runHalfWidth
         var used: [CGFloat] = []
         func free(_ x: CGFloat, _ room: CGFloat) -> Bool { used.allSatisfy { abs($0 - x) > room } }
 
-        // The edges of the run are lined with pines.
-        if Double.random(in: 0...1) < 0.5 {
-            let x = Bool.random() ? CGFloat.random(in: 8...40) : CGFloat.random(in: (w - 40)...(w - 8))
-            add(Bool.random() ? .bigPine : .pine, x: x, wy: wy + CGFloat.random(in: -20...20))
-            used.append(x)
+        // Forest on both sides of the run, and drifts in the snow that show your speed.
+        for side in [-1, 1] as [CGFloat] where Double.random(in: 0...1) < 0.75 {
+            add(Bool.random() ? .bigPine : .pine, x: side * CGFloat.random(in: (edge + 40)...(edge + 170)),
+                wy: wy + CGFloat.random(in: -25...25))
         }
+        for _ in 0..<2 { add(.drift, x: CGFloat.random(in: -edge...edge), wy: wy + CGFloat.random(in: -40...40)) }
 
         let count = Int.random(in: 1...(metres > 800 ? 3 : 2))
         for _ in 0..<count {
-            let roll = Int.random(in: 0..<100)
             let kind: Kind
-            switch roll {
+            switch Int.random(in: 0..<100) {
             case ..<30: kind = .pine
             case ..<42: kind = .bigPine
             case ..<52: kind = .rock
             case ..<64: kind = .mogul
-            case ..<74: kind = .gift
-            case ..<79: kind = .ramp
-            case ..<86: kind = .gate
+            case ..<76: kind = .gift
+            case ..<82: kind = .ramp
+            case ..<90: kind = .gate
             default: kind = .drift
             }
             if kind == .gate {
-                guard w > 360 else { continue }
-                let x = CGFloat.random(in: 120...(w - 120))
+                let x = CGFloat.random(in: (-edge + 80)...(edge - 80))
                 guard free(x, Self.gateHalfGap + 40) else { continue }
                 add(.gate, x: x, wy: wy)
+                add(.flag, x: x - Self.gateHalfGap, wy: wy, red: true)
+                add(.flag, x: x + Self.gateHalfGap, wy: wy, red: false)
                 used.append(x)
                 continue
             }
             for _ in 0..<4 {
-                let x = CGFloat.random(in: 50...max(51, w - 50))
+                let x = CGFloat.random(in: -edge...edge)
                 if free(x, 60) {
                     add(kind, x: x, wy: wy + CGFloat.random(in: -15...15))
                     used.append(x)
@@ -391,60 +444,39 @@ final class SkiRunScene: SKScene {
         }
     }
 
-    private func add(_ kind: Kind, x: CGFloat, wy: CGFloat) {
-        let node: SKNode
+    private func add(_ kind: Kind, x: CGFloat, wy: CGFloat, red: Bool = true) {
+        let art: SkiArt.Art?
         switch kind {
-        case .gate:
-            let gate = SKNode()
-            for (red, side) in [(true, -1), (false, 1)] as [(Bool, CGFloat)] {
-                let art = SkiArt.flag(red: red)
-                let f = SKSpriteNode(texture: art.texture)
-                f.size = art.size
-                f.anchorPoint = CGPoint(x: 6 / art.size.width, y: 3 / art.size.height)
-                f.position = CGPoint(x: side * Self.gateHalfGap, y: 0)
-                gate.addChild(f)
-            }
-            node = gate
-        case .gift:
-            let s = SKSpriteNode(texture: CatchItemArt.texture(.gift, variant: Int.random(in: 0...3)))
-            s.size = CatchItemKind.gift.size
-            s.anchorPoint = CGPoint(x: 0.5, y: 0.1)
-            s.run(.repeatForever(.sequence([.moveBy(x: 0, y: 4, duration: 0.5), .moveBy(x: 0, y: -4, duration: 0.5)])))
-            node = s
-        default:
-            let art: SkiArt.Art
-            switch kind {
-            case .pine: art = SkiArt.pine(big: false)
-            case .bigPine: art = SkiArt.pine(big: true)
-            case .rock: art = SkiArt.rock
-            case .mogul: art = SkiArt.mogul
-            case .ramp: art = SkiArt.ramp
-            default: art = SkiArt.drift
-            }
+        case .pine: art = SkiArt.pine(big: false)
+        case .bigPine: art = SkiArt.pine(big: true)
+        case .rock: art = SkiArt.rock
+        case .mogul: art = SkiArt.mogul
+        case .ramp: art = SkiArt.ramp
+        case .flag: art = SkiArt.flag(red: red)
+        case .drift: art = SkiArt.drift
+        case .track: art = SkiArt.track
+        case .gift, .gate: art = nil
+        }
+        let node: SKNode
+        var base = CGSize.zero
+        if let art {
             let s = SKSpriteNode(texture: art.texture)
-            s.size = art.size
-            s.anchorPoint = CGPoint(x: 0.5, y: min(0.5, 6 / art.size.height))
+            base = art.size
+            // Stand things on their base. (Flags stand on their pole.)
+            s.anchorPoint = kind == .flag ? CGPoint(x: 6 / art.size.width, y: 3 / art.size.height)
+                : CGPoint(x: 0.5, y: min(0.5, 6 / art.size.height))
             node = s
+        } else if kind == .gift {
+            let s = SKSpriteNode(texture: CatchItemArt.texture(.gift, variant: Int.random(in: 0...3)))
+            base = CatchItemKind.gift.size
+            s.anchorPoint = CGPoint(x: 0.5, y: 0.05)
+            node = s
+        } else {
+            node = SKNode()           // a gate is just the line between its two flags
         }
-        node.position = CGPoint(x: x, y: -wy)
-        node.zPosition = kind == .drift || kind == .mogul || kind == .ramp ? -0.5 : depth(wy)
+        node.alpha = 0
         world.addChild(node)
-        things.append(Thing(kind: kind, node: node, x: x, wy: wy))
-    }
-
-    /// Forgets everything that has scrolled off the top.
-    private func cleanUp() {
-        let topWY = distance - (size.height - skierScreenY) - 120
-        things.removeAll { t in
-            guard t.wy < topWY else { return false }
-            t.node.removeFromParent()
-            return true
-        }
-        tracks.removeAll { t in
-            guard t.wy < topWY else { return false }
-            t.node.removeFromParent()
-            return true
-        }
+        things.append(Thing(kind: kind, node: node, x: x, wy: wy, baseSize: base))
     }
 
     // MARK: - The yeti
@@ -453,61 +485,72 @@ final class SkiRunScene: SKScene {
         if yeti == nil {
             guard metres >= nextYetiMetres, crashT <= 0 else { return }
             let y = SKSpriteNode(texture: FrostImpArt.texture(.walk(0)))
-            y.size = CGSize(width: FrostImpArt.size.width * 1.3, height: FrostImpArt.size.height * 1.3)
             y.anchorPoint = CGPoint(x: 0.5, y: 0.05)
-            y.zPosition = 30
-            yetiPos = CGPoint(x: CGFloat.random(in: 80...max(81, size.width - 80)), y: size.height + 40)
-            y.position = yetiPos
-            addChild(y)
+            y.isHidden = true
+            world.addChild(y)
             yeti = y
+            yetiX = skierX + CGFloat.random(in: -120...120)
+            yetiWY = distance - Self.camBack - 280      // behind you, out of sight
             yetiT = 0
             yetiLeaving = false
-            popup("A YETI! Tuck (↓) and ski for your life!", size: 24, hold: 1.2)
+            popup("A YETI is chasing you! Tuck (↓) and ski for your life!", size: 22, hold: 1.2)
             return
         }
         guard let y = yeti else { return }
         yetiT += dt
-        let down = skiSpeed * (1 - 0.45 * abs(steer))
+        let gapMetres = (distance - yetiWY) / Self.pointsPerMetre
 
         if yetiLeaving {
-            yetiPos.y += 420 * dt
+            yetiWY -= 300 * dt
             y.alpha -= dt
-            if yetiPos.y > size.height + 150 || y.alpha <= 0 { dismissYeti() }
+            if y.alpha <= 0 { dismissYeti(); return }
         } else {
-            // It runs down the mountain a little slower than you can when you tuck.
+            // It runs a little slower than you can when you tuck.
             let yetiSpeed = min(700, 470 + metres * 0.04)
-            yetiPos.y -= (yetiSpeed - down) * dt
-            yetiPos.y = min(yetiPos.y, size.height + 140)
-            let dx = skierX - yetiPos.x
-            yetiPos.x += max(-300 * dt, min(300 * dt, dx))
+            yetiWY += yetiSpeed * dt
+            yetiX += max(-220 * dt, min(220 * dt, skierX - yetiX))
             y.texture = FrostImpArt.texture(.walk(Int(yetiT * 8) % 4))
-            y.xScale = dx < 0 ? -1 : 1
 
-            if hypot(yetiPos.x - skierX, yetiPos.y - skierScreenY) < 36, crashT <= 0, safeT == 0 {
+            if distance - yetiWY < 8, abs(yetiX - skierX) < 34, crashT <= 0, safeT == 0 {
                 crash("The yeti got you!")
                 yetiLeaving = true
                 y.texture = FrostImpArt.texture(.reach)
-            } else if yetiT > 14 || (yetiT > 3 && yetiPos.y >= size.height + 140) {
+            } else if yetiT > 14 || (yetiT > 3 && gapMetres > 90) {
                 yetiLeaving = true
-                popup("You escaped the yeti!  +100", size: 22, hold: 0.8)
                 bonus += 100
+                popup("You escaped the yeti!  +100", size: 22, hold: 0.8)
             }
         }
-        y.position = yetiPos
+
+        // It only comes into view once it has caught up with the camera; until then a warning says how close it is.
+        let dz = yetiWY - cameraWY
+        if dz > 14 {
+            let v = project(x: yetiX, dz: dz)
+            let scale = min(v.scale, nearScale * 2.2) * 1.3
+            y.isHidden = false
+            y.size = CGSize(width: FrostImpArt.size.width * scale, height: FrostImpArt.size.height * scale)
+            y.position = v.point
+            y.zPosition = -dz
+        } else {
+            y.isHidden = true
+        }
+        yetiWarning.isHidden = yetiLeaving
+        if !yetiLeaving { yetiWarning.text = "⚠︎ Yeti behind you!  \(max(0, Int(gapMetres))) m" }
     }
 
     private func dismissYeti() {
         yeti?.removeFromParent()
         yeti = nil
+        yetiWarning.isHidden = true
         nextYetiMetres = metres + 1200
     }
 
     // MARK: - Snowfall
 
     private func makeSnowfall() {
-        for _ in 0..<110 {
+        for _ in 0..<120 {
             let f = SKSpriteNode(texture: SnowTextures.shared.dot)
-            let d = CGFloat.random(in: 2...5.5)
+            let d = CGFloat.random(in: 2...6)
             f.size = CGSize(width: d, height: d)
             f.alpha = CGFloat.random(in: 0.55...0.95)
             f.position = CGPoint(x: CGFloat.random(in: 0...2000), y: CGFloat.random(in: 0...1400))
@@ -517,16 +560,15 @@ final class SkiRunScene: SKScene {
     }
 
     private func stepSnowfall(_ dt: CGFloat) {
-        // While you ski the snow seems to rush up past you, like the slope does.
-        let rush = state == .playing ? skiSpeed * 0.25 : 0
+        // While you ski, the snow streams past you, spreading out from the middle.
+        let rush = state == .playing ? skiSpeed * 0.35 : 0
+        let cx = size.width / 2
         for f in flakes {
             var p = f.node.position
-            p.y += (rush - f.fall) * dt
-            p.x += f.sway * dt
-            if p.y < -10 { p.y = size.height + 10; p.x = CGFloat.random(in: 0...size.width) }
-            if p.y > size.height + 12 { p.y = -8; p.x = CGFloat.random(in: 0...size.width) }
-            if p.x < -10 { p.x = size.width + 8 }
-            if p.x > size.width + 10 { p.x = -8 }
+            p.y -= (f.fall + rush * 0.4) * dt
+            p.x += (f.sway + (p.x - cx) / max(1, size.width) * rush) * dt
+            if p.y < -10 { p.y = size.height + 10; p.x = CGFloat.random(in: 0...max(1, size.width)) }
+            if p.x < -10 || p.x > size.width + 10 { p.x = CGFloat.random(in: 0...max(1, size.width)); p.y = size.height + 10 }
             f.node.position = p
         }
     }
@@ -541,8 +583,7 @@ final class SkiRunScene: SKScene {
             layout()
         }
         hud?.update(lives: max(0, lives), score: score)
-        let m = Int(metres)
-        distanceLabel.text = "\(m.formatted()) m"
+        distanceLabel.text = "\(Int(metres).formatted()) m"
         speedLabel.text = "\(Int(skiSpeed * 0.18)) km/h"
     }
 
@@ -550,7 +591,7 @@ final class SkiRunScene: SKScene {
         let l = SKLabelNode(text: "")
         l.fontName = "AvenirNext-Bold"
         l.fontSize = size
-        l.fontColor = NSColor(red: 0.16, green: 0.24, blue: 0.42, alpha: 1)
+        l.fontColor = .white
         l.horizontalAlignmentMode = align
         l.verticalAlignmentMode = .center
         return l
@@ -584,17 +625,17 @@ final class SkiRunScene: SKScene {
     private func showTitle() {
         overlayLayer.removeAllChildren()
         let holder = SKNode()
-        let backdrop = SKSpriteNode(texture: SkiArt.mountain.texture)
-        backdrop.name = "backdrop"
-        backdrop.zPosition = -1
-        holder.addChild(backdrop)
+        let pic = SKSpriteNode(texture: SkiArt.mountain.texture)
+        pic.name = "backdrop"
+        pic.zPosition = -1
+        holder.addChild(pic)
         let best = SkiStats.shared.bestScore
         let white = NSColor.white, soft = NSColor(white: 1, alpha: 0.8), gold = NSColor(red: 1, green: 0.85, blue: 0.45, alpha: 1)
         var lines: [(String, CGFloat, NSColor)] = [
             ("Ski Run", 46, white),
             ("Race down the snowy mountain!", 19, soft),
             ("Dodge pines and rocks · fly off jumps · ski through gates · grab gifts", 15, soft),
-            ("…and keep ahead of the yeti.", 15, soft),
+            ("…and stay ahead of the yeti chasing you.", 15, soft),
             (" ", 8, soft),
             ("Steer: move the mouse, or ← →    Faster: ↓    Slow down: ↑", 15, white),
             ("Hop: Space or click    Pause: Esc", 15, white),
@@ -613,7 +654,8 @@ final class SkiRunScene: SKScene {
 
     private func showPause() {
         overlayLayer.removeAllChildren()
-        overlayLayer.addChild(card(lines: [("Paused", 34, NSColor.white), ("Press Esc, Space or click to keep skiing", 17, NSColor(white: 1, alpha: 0.85))],
+        overlayLayer.addChild(card(lines: [("Paused", 34, NSColor.white),
+                                           ("Press Esc, Space or click to keep skiing", 17, NSColor(white: 1, alpha: 0.85))],
                                    width: 460))
         layout()
     }
@@ -638,9 +680,8 @@ final class SkiRunScene: SKScene {
     private func startRun() {
         things.forEach { $0.node.removeFromParent() }
         things.removeAll()
-        tracks.forEach { $0.node.removeFromParent() }
-        tracks.removeAll()
         if yeti != nil { yeti?.removeFromParent(); yeti = nil }
+        yetiWarning.isHidden = true
         overlayLayer.removeAllChildren()
 
         distance = 0
@@ -652,24 +693,26 @@ final class SkiRunScene: SKScene {
         lives = Self.maxLives
         bonus = 0
         gatesInARow = 0
-        skierX = size.width / 2
+        skierX = 0
+        camX = 0
         lastMouseX = -1
         mouseSteering = true
-        nextRowWY = 220
+        nextRowWY = 260               // a clear stretch to get going
         nextYetiMetres = 1500
         skier.isHidden = false
         skier.alpha = 1
         hudLayer.isHidden = false
         state = .playing
-        // Fill the slope below the skier so it isn't empty at the start.
         spawnAhead()
-        placeSkier()
+        placeSkier(0)
+        placeThings()
         refreshHUD()
         popup("Go!", size: 30)
     }
 
     private func endRun() {
         state = .over
+        yetiWarning.isHidden = true
         let newBest = SkiStats.shared.record(score: score, metres: Int(metres))
         showGameOver(newBest: newBest)
     }

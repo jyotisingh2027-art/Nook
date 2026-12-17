@@ -13,8 +13,8 @@ enum SkiArt {
     }
 
     static let skierSize = CGSize(width: 44, height: 64)
-    /// Where the skier's boots are in the drawing (the point that collides with things).
-    static let skierFeet = CGPoint(x: 22, y: 19)
+    /// Where the skier's boots touch the snow in the drawing.
+    static let skierFeet = CGPoint(x: 22, y: 10)
 
     private static var cache: [String: Art] = [:]
 
@@ -69,82 +69,82 @@ enum SkiArt {
 
     private static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
 
-    // MARK: - The skier (faces down the slope, towards you)
+    // MARK: - The skier, seen from behind as they ski away from you
 
     static func skier(_ pose: SkierPose) -> Art {
-        make("skier|\(pose)", skierSize) { c in
-            let ski = rgb(0xe23b3b), skiTip = rgb(0xa32626), pole = rgb(0x9aa3ad), pants = rgb(0x2b3a67)
-            let jacket = rgb(0x18a0a8), seam = rgb(0x0f7a80), hat = rgb(0xf2c14e), skin = rgb(0xf1c7a3)
-            let goggles = rgb(0xff8a3d), glove = rgb(0x222831)
+        make("skierBack|\(pose)", skierSize) { c in
+            let ski = rgb(0xe23b3b), tip = rgb(0xff7b6b), pole = rgb(0x9aa3ad), pants = rgb(0x2b3a67)
+            let jacket = rgb(0x18a0a8), hat = rgb(0xf2c14e), strap = rgb(0xff8a3d), glove = rgb(0x222831)
+            let pack = rgb(0x2f6ae0), packStrap = rgb(0x1d4fb0), white = rgb(0xffffff)
 
             if pose == .crash {
                 // Tumbled over: skis crossed, poles flung, a puff of snow.
-                oval(c, p(22, 12), 34, 12, rgb(0xdfe9f7))
-                line(c, p(6, 6), p(38, 22), 3.4, ski)
-                line(c, p(8, 22), p(36, 6), 3.4, ski)
+                oval(c, p(22, 12), 36, 12, rgb(0xdfe9f7))
+                line(c, p(5, 8), p(39, 22), 3.4, ski)
+                line(c, p(6, 22), p(38, 6), 3.4, ski)
                 line(c, p(4, 30), p(16, 40), 1.3, pole)
                 line(c, p(40, 28), p(30, 42), 1.3, pole)
-                box(c, 12, 18, 20, 12, 5, jacket)
-                oval(c, p(10, 26), 8, 8, pants)
-                oval(c, p(33, 26), 11, 11, skin)
-                oval(c, p(35, 29), 10, 6, hat)
+                box(c, 10, 16, 22, 13, 5, jacket)
+                box(c, 14, 18, 10, 9, 3, pack)
+                oval(c, p(9, 22), 8, 8, pants)
+                oval(c, p(34, 24), 11, 11, hat)
+                oval(c, p(38, 28), 4, 4, white)
                 for (x, y, r) in [(6, 40, 5), (38, 44, 4), (22, 46, 3.5), (14, 8, 3)] as [(CGFloat, CGFloat, CGFloat)] {
-                    oval(c, p(x, y), r * 2, r * 2, rgb(0xffffff))
+                    oval(c, p(x, y), r * 2, r * 2, white)
                 }
                 return
             }
 
             let tuck = pose == .tuck, air = pose == .air
-            let hip: CGFloat = tuck ? 30 : 34
-            let top: CGFloat = tuck ? 42 : 50
-
-            // Skis, tips pointing down the slope.
+            let hip: CGFloat = tuck ? 22 : 28
+            let top: CGFloat = tuck ? 36 : 46
             let spread: CGFloat = air ? 3 : 0
-            for x in [15 - spread, 29 + spread] {
-                box(c, x - 2.2, 2, 4.4, 34, 2.2, ski)
-                box(c, x - 2.2, 2, 4.4, 5, 2.2, skiTip)
+
+            // Skis: tails near you at the bottom, tips heading away up the slope, peeking out past the legs.
+            for side in [-1, 1] as [CGFloat] {
+                let tail = 22 + side * (8 + spread), tipX = 22 + side * (10 + spread)
+                poly(c, [p(tail - 2.6, 1), p(tail + 2.6, 1), p(tipX + 1.8, 34), p(tipX - 1.8, 34)], ski)
+                oval(c, p(tipX, 34), 3.6, 3.2, tip)
             }
 
-            // Poles: planted behind normally, tucked under the arms, or waved in the air.
+            // Poles: planted behind you, tucked under the arms, or waved in the air.
             let hands: [CGPoint]
             if air {
-                hands = [p(9, top - 4), p(35, top - 4)]
-                line(c, hands[0], p(3, top + 12), 1.3, pole)
-                line(c, hands[1], p(41, top + 12), 1.3, pole)
+                hands = [p(9, top - 2), p(35, top - 2)]
+                line(c, hands[0], p(2, top + 14), 1.3, pole)
+                line(c, hands[1], p(42, top + 14), 1.3, pole)
             } else if tuck {
-                hands = [p(12, hip + 4), p(32, hip + 4)]
-                line(c, hands[0], p(3, hip + 18), 1.3, pole)
-                line(c, hands[1], p(41, hip + 18), 1.3, pole)
+                hands = [p(12, hip + 6), p(32, hip + 6)]
+                line(c, hands[0], p(1, hip + 2), 1.3, pole)
+                line(c, hands[1], p(43, hip + 2), 1.3, pole)
             } else {
-                hands = [p(9, 38), p(35, 38)]
-                line(c, hands[0], p(4, 54), 1.3, pole)
-                line(c, hands[1], p(40, 54), 1.3, pole)
-                oval(c, p(4, 54), 4, 2, rgb(0x6b7480))
-                oval(c, p(40, 54), 4, 2, rgb(0x6b7480))
+                hands = [p(8, 30), p(36, 30)]
+                line(c, hands[0], p(4, 6), 1.3, pole)
+                line(c, hands[1], p(40, 6), 1.3, pole)
+                oval(c, p(4, 6), 4, 2, rgb(0x6b7480))
+                oval(c, p(40, 6), 4, 2, rgb(0x6b7480))
             }
 
             // Legs and boots.
-            line(c, p(17, hip), p(15, 20), 5, pants)
-            line(c, p(27, hip), p(29, 20), 5, pants)
-            oval(c, p(15, 19), 6, 5, glove)
-            oval(c, p(29, 19), 6, 5, glove)
+            line(c, p(18, hip), p(16.5, 13), 5.2, pants)
+            line(c, p(26, hip), p(27.5, 13), 5.2, pants)
+            oval(c, p(16, 12), 6.5, 5, glove)
+            oval(c, p(28, 12), 6.5, 5, glove)
 
-            // Jacket and arms.
-            box(c, 13, hip - 2, 18, top - hip + 2, 6, jacket)
-            line(c, p(22, hip), p(22, top - 2), 0.8, seam)
-            line(c, p(15, top - 4), hands[0], 3.6, jacket)
-            line(c, p(29, top - 4), hands[1], 3.6, jacket)
-            for h in hands { oval(c, h, 4, 4, glove) }
+            // Jacket from behind, with a little backpack.
+            box(c, 12, hip - 2, 20, top - hip + 2, 6, jacket)
+            box(c, 15.5, hip + 1, 13, top - hip - 4, 3.5, pack)
+            line(c, p(17, top - 3), p(17, hip + 2), 1.2, packStrap)
+            line(c, p(27, top - 3), p(27, hip + 2), 1.2, packStrap)
+            line(c, p(14, top - 3), hands[0], 3.8, jacket)
+            line(c, p(30, top - 3), hands[1], 3.8, jacket)
+            for h in hands { oval(c, h, 4.2, 4.2, glove) }
 
-            // Head: woolly hat with a pompom, and goggles.
-            let hy = top + 5
-            oval(c, p(22, hy), 11, 11, skin)
-            c.setFillColor(hat)
-            c.addArc(center: p(22, hy + 1), radius: 5.8, startAngle: 0, endAngle: .pi, clockwise: false)
-            c.fillPath()
-            oval(c, p(22, hy + 7), 3.4, 3.4, rgb(0xffffff))
-            box(c, 16.5, hy - 1.4, 11, 3.2, 1.6, goggles)
-            box(c, 18, hy - 0.8, 8, 2, 1, rgb(0x3b4a6b))
+            // The back of the head: woolly hat, goggle strap, pompom.
+            let hy = top + 6
+            oval(c, p(22, hy), 12, 12, hat)
+            box(c, 15.8, hy - 2.2, 12.4, 3, 1.5, strap)
+            oval(c, p(22, hy + 6.5), 4, 4, white)
         }
     }
 
@@ -225,6 +225,64 @@ enum SkiArt {
         make("drift", CGSize(width: 30, height: 10)) { c in
             oval(c, p(16, 4), 26, 6, rgb(0xc9d8ee, 0.7))
             oval(c, p(14, 6), 22, 5, rgb(0xffffff))
+        }
+    }
+
+    // MARK: - Sky, distant mountains and the slope (for the run)
+
+    /// Sky with snowy peaks along the bottom edge, which sits on the horizon. Wide, so it can slide sideways.
+    static var horizon: Art {
+        let size = CGSize(width: 2400, height: 600)
+        return make("horizon", size, scale: 1) { c in
+            var seed: UInt64 = 11
+            func rand() -> CGFloat {
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                return CGFloat((seed >> 33) % 10_000) / 10_000
+            }
+            let sky = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                 colors: [rgb(0x34528f), rgb(0x7f97cf), rgb(0xe9c3cf)] as CFArray,
+                                 locations: [0, 0.6, 1])!
+            c.drawLinearGradient(sky, start: p(0, size.height), end: p(0, 0), options: [])
+            oval(c, p(1700, 330), 220, 220, rgb(0xfff1d6, 0.3))
+            oval(c, p(1700, 330), 90, 90, rgb(0xfff6e6, 0.85))
+
+            // Two ranges of peaks with snowy tops, far (paler) then near.
+            let ranges: [(base: CGFloat, height: CGFloat, rock: UInt32, step: CGFloat)] = [
+                (60, 330, 0x8a9acb, 260), (0, 250, 0x667ab0, 210)
+            ]
+            for r in ranges {
+                var pts = [p(0, 0)]
+                var tops: [CGPoint] = []
+                var x: CGFloat = -40
+                while x < size.width + 40 {
+                    let peak = p(x + r.step * (0.3 + rand() * 0.4), r.base + r.height * (0.55 + rand() * 0.45))
+                    pts.append(peak)
+                    tops.append(peak)
+                    x += r.step * (0.8 + rand() * 0.5)
+                    pts.append(p(x, r.base + r.height * (0.12 + rand() * 0.22)))
+                }
+                pts.append(p(size.width + 40, 0))
+                poly(c, pts, rgb(r.rock))
+                for t in tops {
+                    let w = r.height * 0.5, d = r.height * 0.32
+                    poly(c, [t, p(t.x + w * 0.5, t.y - d), p(t.x + w * 0.2, t.y - d * 0.78), p(t.x, t.y - d * 1.05),
+                             p(t.x - w * 0.22, t.y - d * 0.76), p(t.x - w * 0.5, t.y - d)], rgb(0xf7faff))
+                }
+            }
+            // A soft haze where the slope meets the mountains.
+            let haze = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                  colors: [rgb(0xf2f6fd, 1), rgb(0xf2f6fd, 0)] as CFArray, locations: [0, 1])!
+            c.drawLinearGradient(haze, start: p(0, 0), end: p(0, 70), options: [])
+        }
+    }
+
+    /// The slope: brighter snow up close, a touch of blue towards the horizon.
+    static var slope: Art {
+        make("slope", CGSize(width: 16, height: 256), scale: 1) { c in
+            let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                               colors: [rgb(0xfbfdff), rgb(0xeef4fc), rgb(0xdfe8f6)] as CFArray,
+                               locations: [0, 0.6, 1])!
+            c.drawLinearGradient(g, start: p(0, 0), end: p(0, 256), options: [])
         }
     }
 
