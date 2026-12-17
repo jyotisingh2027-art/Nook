@@ -157,20 +157,24 @@ enum SkiArt {
 
     // MARK: - Things on the slope
 
-    /// A snowy pine. `big` ones are taller.
+    /// A tall, snowy pine: stacked tiers of branches with snow on each, on a short trunk.
     static func pine(big: Bool) -> Art {
-        let size = big ? CGSize(width: 56, height: 84) : CGSize(width: 44, height: 66)
+        let size = big ? CGSize(width: 64, height: 170) : CGSize(width: 50, height: 130)
         return make("pine|\(big)", size) { c in
             let w = size.width, h = size.height, cx = w / 2
             oval(c, p(cx, 6), w * 0.8, 10, rgb(0x9fb6d6, 0.45))
-            box(c, cx - 3, 4, 6, 12, 1.5, rgb(0x6b4a2f))
+            box(c, cx - 3.5, 4, 7, 16, 1.5, rgb(0x6b4a2f))
             let green = rgb(0x1f5c43), shade = rgb(0x174633), snow = rgb(0xffffff)
-            let tiers: [(CGFloat, CGFloat, CGFloat)] = [(12, w * 0.92, h * 0.38), (h * 0.36, w * 0.74, h * 0.33), (h * 0.6, w * 0.52, h * 0.36)]
-            for (y0, tw, th) in tiers {
+            let tiers = big ? 5 : 4
+            let th = (h - 16) / CGFloat(tiers) * 1.5
+            for i in 0..<tiers {
+                let f = CGFloat(i) / CGFloat(tiers - 1)
+                let y0 = 16 + f * (h - 16 - th)
+                let tw = w * (0.96 - 0.62 * f)
                 poly(c, [p(cx - tw / 2, y0), p(cx + tw / 2, y0), p(cx, y0 + th)], green)
                 poly(c, [p(cx, y0), p(cx + tw / 2, y0), p(cx, y0 + th)], shade)
-                poly(c, [p(cx - tw * 0.32, y0 + th * 0.36), p(cx, y0 + th), p(cx + tw * 0.32, y0 + th * 0.36),
-                         p(cx + tw * 0.12, y0 + th * 0.46), p(cx, y0 + th * 0.4), p(cx - tw * 0.14, y0 + th * 0.48)], snow)
+                poly(c, [p(cx - tw * 0.3, y0 + th * 0.4), p(cx, y0 + th), p(cx + tw * 0.3, y0 + th * 0.4),
+                         p(cx + tw * 0.12, y0 + th * 0.5), p(cx, y0 + th * 0.44), p(cx - tw * 0.14, y0 + th * 0.52)], snow)
                 oval(c, p(cx - tw * 0.25, y0 + 1.5), tw * 0.32, 4, snow)
                 oval(c, p(cx + tw * 0.22, y0 + 1.5), tw * 0.28, 3.4, rgb(0xeef4ff))
             }
