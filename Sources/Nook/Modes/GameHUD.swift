@@ -7,6 +7,8 @@ final class GameHUD: SKNode {
     private var labels: [SKLabelNode] = []
     private var shownLives = -1
     private var shownScore = -1
+    /// The ⓘ button to the right of the hearts, for the How to play card.
+    private let infoButton = GameInfoButton.make()
 
     init(maxLives: Int) {
         super.init()
@@ -30,6 +32,15 @@ final class GameHUD: SKNode {
             addChild(l)
             labels.append(l)
         }
+        infoButton.position = CGPoint(x: CGFloat(maxLives) / 2 * 32 + 30, y: 0)
+        addChild(infoButton)
+    }
+
+    /// True if a point (in the HUD's parent's coordinates) is on the ⓘ button.
+    func infoHit(_ p: CGPoint) -> Bool {
+        guard !isHidden, parent?.isHidden != true else { return false }
+        let c = CGPoint(x: position.x + infoButton.position.x, y: position.y + infoButton.position.y)
+        return hypot(p.x - c.x, p.y - c.y) < GameInfoButton.radius + 6
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("not used") }

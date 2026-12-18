@@ -226,7 +226,8 @@ final class SnowballLayer: SKNode {
 
     /// True if the pointer is over a snowman or an incoming snowball, so Nook should take the click.
     func hitTest(_ p: CGPoint) -> Bool {
-        !isFrozen && (incomingBall(at: p) != nil || snowman(at: p) != nil)
+        if hud?.infoHit(p) == true { return true }
+        return !isFrozen && (incomingBall(at: p) != nil || snowman(at: p) != nil)
     }
 
     /// While the game is paused, snowmen and snowballs hold still and can't be clicked.
@@ -245,6 +246,10 @@ final class SnowballLayer: SKNode {
 
     /// Handles a click. `anywhere` is true when Option is held, which throws even at empty space.
     func handleClick(at p: CGPoint, anywhere: Bool) -> Bool {
+        if isActive, hud?.infoHit(p) == true {
+            GameIntro.snowballFight.showPausingDesktopGame()
+            return true
+        }
         guard isActive, !isFrozen else { return false }
         if let i = incomingBall(at: p) {
             let b = balls.remove(at: i)

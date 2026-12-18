@@ -210,11 +210,18 @@ final class OverlayController: WindowTrackerObserver {
         if mode == .catchGift && !GiftStats.shared.inGame {
             GiftStats.shared.startGame()
             main?.scene.giftLayer.announceStart()
+            // The very first game: explain how to play, with the game paused until the card is closed.
+            if GameIntro.catchGift.showIfFirstTime(onClose: { Settings.shared.gamePaused = false }) {
+                Settings.shared.gamePaused = true
+            }
         }
         var newSnowballGame = false
         if mode == .snowballFight && !SnowballStats.shared.inGame {
             SnowballStats.shared.startGame()
             newSnowballGame = true
+            if GameIntro.snowballFight.showIfFirstTime(onClose: { Settings.shared.gamePaused = false }) {
+                Settings.shared.gamePaused = true
+            }
         }
         modeTimer?.invalidate()
         modeTimer = nil

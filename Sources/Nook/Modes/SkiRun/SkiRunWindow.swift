@@ -15,6 +15,8 @@ final class SkiRunController: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
         if let view { window?.makeFirstResponder(view) }
+        // The very first time, explain how to play.
+        GameIntro.skiRun.showIfFirstTime()
     }
 
     private func build() {

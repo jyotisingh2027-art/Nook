@@ -764,7 +764,15 @@ final class SkiRunScene: SKScene {
         }
     }
 
-    override func mouseDown(with event: NSEvent) { press() }
+    override func mouseDown(with event: NSEvent) {
+        // The ⓘ beside the hearts: pause and show how to play.
+        if state == .playing || state == .paused, hud?.infoHit(event.location(in: hudLayer)) == true {
+            pauseIfPlaying()
+            GameIntro.skiRun.show()
+            return
+        }
+        press()
+    }
 
     private func press() {
         switch state {

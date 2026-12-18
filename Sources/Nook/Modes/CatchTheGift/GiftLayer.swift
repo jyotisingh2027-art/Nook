@@ -416,12 +416,17 @@ final class GiftLayer: SKNode {
     // MARK: - Catching
 
     func hitTest(_ p: CGPoint) -> Bool {
+        if infoHit(p) { return true }
         guard !isFrozen else { return false }
         return impHit(p) != nil || gifts.contains { hypot(p.x - $0.pos.x, p.y - $0.pos.y) < $0.radius }
     }
 
     /// Catches the gift under the point, if there is one.
     func catchGift(at p: CGPoint) -> Bool {
+        if infoHit(p) {
+            GameIntro.catchGift.showPausingDesktopGame()
+            return true
+        }
         guard !isFrozen else { return false }
         if isActive, let imp = impHit(p) {
             shoo(imp)
@@ -458,6 +463,13 @@ final class GiftLayer: SKNode {
     private var hearts: [SKSpriteNode] = []
     private var scoreLabels: [SKLabelNode] = []
     private var shownLives = -1, shownScore = -1
+    private var infoButton: SKNode?
+
+    /// True if the point is on the ⓘ button beside the hearts.
+    private func infoHit(_ p: CGPoint) -> Bool {
+        guard let b = infoButton, !hud.isHidden, hud.parent != nil else { return false }
+        return hypot(p.x - (hud.position.x + b.position.x), p.y - (hud.position.y + b.position.y)) < GameInfoButton.radius + 6
+    }
 
     private func buildHUD() {
         guard hearts.isEmpty else { return }
@@ -481,6 +493,10 @@ final class GiftLayer: SKNode {
             hud.addChild(l)
             scoreLabels.append(l)
         }
+        let info = GameInfoButton.make()
+        info.position = CGPoint(x: CGFloat(GiftStats.maxLives) / 2 * 32 + 30, y: 0)
+        hud.addChild(info)
+        infoButton = info
     }
 
     private func refreshHUD() {
