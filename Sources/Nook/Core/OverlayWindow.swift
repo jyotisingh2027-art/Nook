@@ -21,6 +21,18 @@ final class OverlayWindow: NSPanel {
         animationBehavior = .none
     }
 
-    override var canBecomeKey: Bool { false }
+    /// Set while a decoration is selected, so the Delete key reaches Nook. Because this is a
+    /// non-activating panel, the app you were using stays in front.
+    var acceptsKeys = false
+
+    override var canBecomeKey: Bool { acceptsKeys }
     override var canBecomeMain: Bool { false }
+
+    /// Keys other than Delete and Esc (handled by the app) are ignored quietly, without a beep.
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 {             // Esc: let go of the selected decoration
+            DecorationStore.shared.selectedID = nil
+            resignKey()
+        }
+    }
 }

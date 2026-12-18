@@ -81,6 +81,11 @@ class SeasonScene: SKScene {
         // Holding Option throws a snowball wherever you click.
         if snowballLayer.handleClick(at: local(p), anywhere: event.modifierFlags.contains(.option)) { return }
         DecorationInteraction.shared.mouseDown(at: p, event: event)
+        // A decoration is now selected: let this screen's layer take the Delete key.
+        if DecorationStore.shared.selectedID != nil, let w = view?.window as? OverlayWindow {
+            w.acceptsKeys = true
+            w.makeKey()
+        }
     }
     override func mouseDragged(with event: NSEvent) { DecorationInteraction.shared.mouseDragged(to: globalPoint(event)) }
     override func mouseUp(with event: NSEvent) { DecorationInteraction.shared.mouseUp() }

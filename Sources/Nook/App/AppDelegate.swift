@@ -21,6 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                   let id = DecorationStore.shared.selectedID,
                   !(NSApp.keyWindow?.firstResponder is NSText) else { return event }
             DecorationStore.shared.remove(id)
+            // Hand the keyboard back to the app you were using.
+            if let overlay = NSApp.keyWindow as? OverlayWindow { overlay.resignKey() }
             return nil
         }
     }
