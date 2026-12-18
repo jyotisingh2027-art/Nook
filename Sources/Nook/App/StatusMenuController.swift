@@ -243,11 +243,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         visitors.state = settings.visitorsOn ? .on : .off
         winter.addItem(visitors)
 
-        winter.addItem(.separator())
-
-        let pause = NSMenuItem(title: settings.isPaused ? "Resume Snow" : "Pause Snow", action: #selector(togglePause), keyEquivalent: "")
-        pause.target = self
-        winter.addItem(pause)
 
         // The seasons
         for season in SeasonChoice.allCases {
@@ -262,6 +257,13 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             }
             menu.addItem(item)
         }
+
+        menu.addItem(.separator())
+        // Pausing stops the snow for whichever season is on, so it sits in the main menu.
+        let pause = NSMenuItem(title: settings.isPaused ? "Resume Snow" : "Pause Snow", action: #selector(togglePause), keyEquivalent: "")
+        pause.target = self
+        pause.image = NSImage(systemSymbolName: settings.isPaused ? "play.fill" : "pause.fill", accessibilityDescription: nil)
+        menu.addItem(pause)
 
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Nook", action: #selector(quit), keyEquivalent: "q")
