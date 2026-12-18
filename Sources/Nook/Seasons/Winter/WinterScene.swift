@@ -191,8 +191,8 @@ final class WinterScene: SeasonScene {
             f.pos.x += (cos(f.phase) * f.swayAmount + wind * f.depth) * dt
 
             if f.canLand, let pile = landingPile(x: f.pos.x, fromY: prevY, toY: f.pos.y, ignoring: nil) {
-                // The Dock is the cosiest ledge: snow builds up there twice as fast.
-                pile.add(atLocalX: f.pos.x, amount: f.size * landAmount * (pile.key == .dock ? 2 : 1))
+                // The Dock is the cosiest ledge: snow builds up there five times as fast.
+                pile.add(atLocalX: f.pos.x, amount: f.size * landAmount * (pile.key == .dock ? 5 : 1))
                 respawn(&f)
             } else if f.pos.y < -12 || f.pos.x < -50 || f.pos.x > w + 50 {
                 respawn(&f)
