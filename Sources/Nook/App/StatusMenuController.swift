@@ -73,6 +73,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
         // Everything for winter lives in the Winter submenu; the other seasons are on their way.
         let winter = NSMenu()
+        // Nook sits near the right edge of the menu bar, so the Winter menu opens to the left.
+        // Laying it out right-to-left makes its own submenus (Play Game, Wallpaper…) keep going
+        // left too, instead of flipping back over the main menu.
+        winter.userInterfaceLayoutDirection = .rightToLeft
 
         // Play Game
         let gameItem = NSMenuItem(title: "Play Game", action: nil, keyEquivalent: "")
