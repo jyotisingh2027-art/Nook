@@ -34,10 +34,17 @@ final class DecorationInteraction {
         switch dragPart {
         case .body:
             d.x += dx; d.y += dy; d.x2 += dx; d.y2 += dy
+            d.bends = d.bends?.map { CGPoint(x: $0.x + CGFloat(dx), y: $0.y + CGFloat(dy)) }
         case .end1:
             d.x += dx; d.y += dy
         case .end2:
             d.x2 += dx; d.y2 += dy
+        case .bend1, .bend2:
+            // Shaping the strand: move one of the two middle points.
+            var b = StringLightsGeometry.bendPoints(d)
+            let i = dragPart == .bend1 ? 0 : 1
+            b[i] = CGPoint(x: b[i].x + CGFloat(dx), y: b[i].y + CGFloat(dy))
+            d.bends = b
         }
         store.update(d, save: false)
     }
@@ -55,7 +62,10 @@ final class DecorationInteraction {
     func scroll(at p: CGPoint, event: NSEvent) {
         guard let hit = store.hitTest(p), var d = store.items.first(where: { $0.id == hit.id }) else { return }
         let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY * 0.004 : event.scrollingDeltaY * 0.04
-        if d.kind == .lights {
+        if d.kind == .lights, let b = d.bends {
+            // Once it's been shaped, scrolling lifts or lowers the middle of the strand.
+            d.bends = b.map { CGPoint(x: $0.x, y: $0.y - delta * 80) }
+        } else if d.kind == .lights {
             d.sag = min(1, max(0, d.sag - Double(delta)))
         } else {
             d.scale = min(2.5, max(0.4, d.scale * (1 + Double(delta))))

@@ -66,7 +66,7 @@ final class DecorationSprite: SKNode {
     func update(_ d: PlacedDecoration, origin: CGPoint, selected: Bool) {
         if d.kind == .lights {
             position = .zero
-            let key = "\(d.x),\(d.y),\(d.x2),\(d.y2),\(d.sag),\(d.option("colors")),\(d.option("wire")),\(d.option("bulb")),\(origin)"
+            let key = "\(d.x),\(d.y),\(d.x2),\(d.y2),\(d.sag),\(String(describing: d.bends)),\(d.option("colors")),\(d.option("wire")),\(d.option("bulb")),\(origin)"
             if key != contentKey {
                 contentKey = key
                 buildLights(d, origin: origin)
@@ -149,6 +149,10 @@ final class DecorationSprite: SKNode {
         let path = CGMutablePath()
         for p in [d.point, d.point2] {
             path.addEllipse(in: CGRect(x: p.x - origin.x - 9, y: p.y - origin.y - 9, width: 18, height: 18))
+        }
+        // Two more handles along the strand for shaping it.
+        for p in StringLightsGeometry.bendPoints(d) {
+            path.addEllipse(in: CGRect(x: p.x - origin.x - 7, y: p.y - origin.y - 7, width: 14, height: 14))
         }
         return SKShapeNode(path: path)
     }

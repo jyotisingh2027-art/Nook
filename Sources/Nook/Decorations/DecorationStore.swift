@@ -93,6 +93,7 @@ final class DecorationStore: ObservableObject {
         guard var d = items.first(where: { $0.id == id }) else { return }
         d.id = UUID()
         d.x += 40; d.x2 += 40
+        d.bends = d.bends?.map { CGPoint(x: $0.x + 40, y: $0.y) }
         d.seed = UInt64.random(in: 1...UInt64.max)
         items.append(d)
         selectedID = d.id
@@ -108,7 +109,7 @@ final class DecorationStore: ObservableObject {
 
     // MARK: - Hit testing (global coordinates)
 
-    enum Part { case body, end1, end2 }
+    enum Part { case body, end1, end2, bend1, bend2 }
 
     func hitTest(_ p: CGPoint) -> (id: UUID, part: Part)? {
         guard !isHidden else { return nil }
@@ -116,6 +117,12 @@ final class DecorationStore: ObservableObject {
             if d.kind == .lights {
                 if hypot(p.x - d.x, p.y - d.y) < 16 { return (d.id, .end1) }
                 if hypot(p.x - d.x2, p.y - d.y2) < 16 { return (d.id, .end2) }
+                // The two shaping points in between can be grabbed once the strand is selected.
+                if d.id == selectedID {
+                    let b = StringLightsGeometry.bendPoints(d)
+                    if hypot(p.x - b[0].x, p.y - b[0].y) < 14 { return (d.id, .bend1) }
+                    if hypot(p.x - b[1].x, p.y - b[1].y) < 14 { return (d.id, .bend2) }
+                }
                 if StringLightsGeometry.distance(from: p, to: d) < 9 { return (d.id, .body) }
                 continue
             }
@@ -157,6 +164,7 @@ final class DecorationStore: ObservableObject {
             for i in list.indices where !screens.contains(where: { $0.insetBy(dx: -20, dy: -20).contains(list[i].point) }) {
                 let dx = main.midX - list[i].x, dy = main.minY + 12 - list[i].y
                 list[i].x += dx; list[i].y += dy; list[i].x2 += dx; list[i].y2 += dy
+                list[i].bends = list[i].bends?.map { CGPoint(x: $0.x + dx, y: $0.y + dy) }
             }
         }
         items = list
@@ -164,8 +172,22 @@ final class DecorationStore: ObservableObject {
 }
 
 enum StringLightsGeometry {
+    /// The two shaping points: where you've dragged them, or a third and two thirds of the
+    /// way along the simple hanging curve if you haven't yet.
+    static func bendPoints(_ d: PlacedDecoration) -> [CGPoint] {
+        if let b = d.bends, b.count == 2 { return b }
+        let a = d.point, z = d.point2
+        let dip = hypot(z.x - a.x, z.y - a.y) * CGFloat(d.sag) * 0.5
+        return [1.0 / 3, 2.0 / 3].map { (t: CGFloat) in
+            CGPoint(x: a.x + (z.x - a.x) * t, y: a.y + (z.y - a.y) * t - dip * 4 * t * (1 - t))
+        }
+    }
+
     /// Points along the hanging wire, in the same coordinates as the decoration's ends.
     static func points(_ d: PlacedDecoration, count: Int = 40) -> [CGPoint] {
+        if let bends = d.bends, bends.count == 2 {
+            return smoothCurve(through: [d.point, bends[0], bends[1], d.point2], count: count)
+        }
         let a = d.point, b = d.point2
         let len = hypot(b.x - a.x, b.y - a.y)
         let dip = len * CGFloat(d.sag) * 0.5
@@ -173,6 +195,24 @@ enum StringLightsGeometry {
             let t = CGFloat(i) / CGFloat(count)
             return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - dip * 4 * t * (1 - t))
         }
+    }
+
+    /// A smooth curve passing through every control point (Catmull-Rom).
+    private static func smoothCurve(through c: [CGPoint], count: Int) -> [CGPoint] {
+        let segments = c.count - 1
+        let per = max(4, count / segments)
+        var out: [CGPoint] = [c[0]]
+        for i in 0..<segments {
+            let p0 = c[max(i - 1, 0)], p1 = c[i], p2 = c[i + 1], p3 = c[min(i + 2, c.count - 1)]
+            for s in 1...per {
+                let t = CGFloat(s) / CGFloat(per), t2 = t * t, t3 = t2 * t
+                func f(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) -> CGFloat {
+                    0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+                }
+                out.append(CGPoint(x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y)))
+            }
+        }
+        return out
     }
 
     static func distance(from p: CGPoint, to d: PlacedDecoration) -> CGFloat {

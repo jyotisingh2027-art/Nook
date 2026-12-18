@@ -165,6 +165,9 @@ struct PlacedDecoration: Codable, Identifiable, Equatable {
     var x2: Double = 0
     var y2: Double = 0
     var sag: Double = 0.35
+    /// String lights only: two extra points along the strand you can drag to shape it.
+    /// Nil until you move one; until then the strand hangs in a simple curve set by `sag`.
+    var bends: [CGPoint]? = nil
     var seed: UInt64 = UInt64.random(in: 1...UInt64.max)
 
     func option(_ key: String) -> String {

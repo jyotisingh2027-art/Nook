@@ -374,7 +374,9 @@ struct DecorationEditorView: View {
                 ForEach([("Tight", 0.08), ("Gentle", 0.3), ("Deep", 0.6)], id: \.0) { name, sag in
                     let selected = abs(d.sag - sag) < 0.12
                     Button {
-                        if draft != nil { draft?.sag = sag } else if var s = store.selected { s.sag = sag; store.update(s) }
+                        // Picking a droop goes back to a simple hanging curve (forgetting any shaping).
+                        if draft != nil { draft?.sag = sag; draft?.bends = nil }
+                        else if var s = store.selected { s.sag = sag; s.bends = nil; store.update(s) }
                     } label: {
                         VStack(spacing: 4) {
                             picture(DecorationThumbnails.image(kind: .lights, options: d.options, sag: sag)).frame(width: 82, height: 42)
