@@ -90,6 +90,20 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let skiBest = SkiStats.shared.bestScore
         ski.toolTip = skiBest > 0 ? "Race down a snowy mountain. Your best score: \(skiBest)" : "Race down a snowy mountain in its own window."
         gameMenu.addItem(ski)
+        // While a ski run is going, it can be paused or ended from here too.
+        let skiRun = SkiRunController.shared
+        if skiRun.isInRun {
+            gameMenu.addItem(.separator())
+            let pause = NSMenuItem(title: skiRun.isRunPaused ? "Resume Ski Run" : "Pause Ski Run",
+                                   action: #selector(toggleSkiPause), keyEquivalent: "")
+            pause.target = self
+            pause.image = NSImage(systemSymbolName: skiRun.isRunPaused ? "play.fill" : "pause.fill", accessibilityDescription: nil)
+            gameMenu.addItem(pause)
+            let end = NSMenuItem(title: "End Ski Run", action: #selector(endSkiRun), keyEquivalent: "")
+            end.target = self
+            end.image = NSImage(systemSymbolName: "stop.fill", accessibilityDescription: nil)
+            gameMenu.addItem(end)
+        }
         if settings.mode.isGame {
             gameMenu.addItem(.separator())
             let pause = NSMenuItem(title: settings.gamePaused ? "Resume Game" : "Pause Game",
@@ -312,6 +326,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openSkiRun() { SkiRunController.shared.show() }
+    @objc private func toggleSkiPause() { SkiRunController.shared.togglePause() }
+    @objc private func endSkiRun() { SkiRunController.shared.endRun() }
 
     @objc private func fitDockSnow() {
         let alert = NSAlert()

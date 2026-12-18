@@ -655,7 +655,8 @@ final class SkiRunScene: SKScene {
     private func showPause() {
         overlayLayer.removeAllChildren()
         overlayLayer.addChild(card(lines: [("Paused", 34, NSColor.white),
-                                           ("Press Esc, Space or click to keep skiing", 17, NSColor(white: 1, alpha: 0.85))],
+                                           ("Press Esc, Space or click to keep skiing", 17, NSColor(white: 1, alpha: 0.85)),
+                                           ("Press E to end the run", 15, NSColor(white: 1, alpha: 0.7))],
                                    width: 460))
         layout()
     }
@@ -717,6 +718,22 @@ final class SkiRunScene: SKScene {
         showGameOver(newBest: newBest)
     }
 
+    /// True while a run is going (playing or paused), for the Pause and End Game menu items.
+    var isInRun: Bool { state == .playing || state == .paused }
+    var isRunPaused: Bool { state == .paused }
+
+    /// Pause Game / Resume Game from the menu.
+    func togglePause() {
+        if state == .playing { pauseIfPlaying() } else if state == .paused { resume() }
+    }
+
+    /// End Game from the menu (or E while paused): stops the run and shows the score.
+    func endRunNow() {
+        guard isInRun else { return }
+        keys.removeAll()
+        endRun()
+    }
+
     func pauseIfPlaying() {
         guard state == .playing else { return }
         state = .paused
@@ -740,6 +757,8 @@ final class SkiRunScene: SKScene {
             if state == .playing { pauseIfPlaying() } else if state == .paused { resume() }
         case 49, 36:   // Space, Return
             press()
+        case 14:       // E ends the run while paused
+            if state == .paused { endRunNow() }
         default:
             break
         }

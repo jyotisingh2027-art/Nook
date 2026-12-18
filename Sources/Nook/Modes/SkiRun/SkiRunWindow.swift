@@ -44,6 +44,21 @@ final class SkiRunController: NSObject, NSWindowDelegate {
         view = v
     }
 
+    // MARK: For the menu
+
+    var isInRun: Bool { scene.isInRun }
+    var isRunPaused: Bool { scene.isRunPaused }
+
+    func togglePause() {
+        scene.togglePause()
+        show()
+    }
+
+    func endRun() {
+        scene.endRunNow()
+        show()
+    }
+
     // Pause when you switch to another app, and stop drawing while the window is closed.
     func windowDidResignKey(_ notification: Notification) { scene.pauseIfPlaying() }
     func windowDidMiniaturize(_ notification: Notification) { scene.pauseIfPlaying() }
