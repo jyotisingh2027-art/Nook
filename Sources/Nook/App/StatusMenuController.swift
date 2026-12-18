@@ -158,7 +158,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let choose = NSMenuItem(title: "Choose Wallpaper…", action: #selector(chooseWallpaper), keyEquivalent: "")
         choose.target = self
         wallMenu.addItem(choose)
-        let own = NSMenuItem(title: "Use My Own Photo or Video…", action: #selector(addOwnWallpaper), keyEquivalent: "")
+        let own = NSMenuItem(title: "Upload My Own Wallpaper…", action: #selector(addOwnWallpaper), keyEquivalent: "")
         own.target = self
         wallMenu.addItem(own)
         wallMenu.addItem(.separator())

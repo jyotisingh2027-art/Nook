@@ -49,7 +49,7 @@ final class WallpaperLibrary {
     func wallpaper(id: String) -> Wallpaper? { all.first { $0.id == id } }
 
     func reload() {
-        builtIn = loadBuiltIn()
+        builtIn = loadBuiltIn() + PlainBackdrops.all()
         custom = loadCustom()
         NotificationCenter.default.post(name: WallpaperLibrary.didChange, object: self)
     }

@@ -90,70 +90,50 @@ final class ThumbnailCache: ObservableObject {
 }
 
 struct WallpaperPickerView: View {
-    private static let recentTab = "Recent"
-    private static let allTab = "All"
-
     @ObservedObject private var thumbs = ThumbnailCache.shared
-    @State private var category = WallpaperPickerView.allTab
     @State private var currentID = WallpaperManager.shared.currentID
     @State private var selectedID = WallpaperManager.shared.currentID
-    @State private var recentIDs = WallpaperManager.shared.recentIDs
     @State private var library = WallpaperLibrary.shared.all
-    @State private var categories = WallpaperLibrary.shared.categories
 
     private let columns = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 16)]
 
-    private var shown: [Wallpaper] {
-        switch category {
-        case Self.allTab: return library
-        case Self.recentTab: return recentIDs.compactMap { id in library.first { $0.id == id } }
-        default: return library.filter { $0.category == category }
-        }
-    }
+    /// Finished pictures, ready to use as they are.
+    private var scenes: [Wallpaper] { library.filter { !$0.isCustom && $0.category != PlainBackdrops.category } }
+    /// Calm backdrops with lots of open space, for decorating yourself.
+    private var plain: [Wallpaper] { library.filter { $0.category == PlainBackdrops.category } }
+    /// Photos and videos you've added.
+    private var mine: [Wallpaper] { library.filter { $0.isCustom } }
 
     private var selected: Wallpaper? { selectedID.flatMap { id in library.first { $0.id == id } } }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Picker("", selection: $category) {
-                    Text(Self.recentTab).tag(Self.recentTab)
-                    Text(Self.allTab).tag(Self.allTab)
-                    ForEach(categories, id: \.self) { Text($0).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 600)
-                Spacer()
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 36)
-            .padding(.bottom, 12)
-
-            if shown.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: category == Self.recentTab ? "clock.arrow.circlepath" : "photo.on.rectangle.angled")
-                        .font(.system(size: 40)).foregroundStyle(.secondary)
-                    Text(category == Self.recentTab ? "No recent wallpapers yet" : "No wallpapers here yet").font(.headline)
-                    Text(category == Self.recentTab
-                         ? "Every wallpaper you apply will appear here, so you can find it again quickly."
-                         : "You can add your own photo or video below.")
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(40)
-            } else {
+            ScrollViewReader { reader in
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: 18) {
-                        ForEach(shown) { w in tile(w) }
+                    VStack(alignment: .leading, spacing: 26) {
+                        section("Wallpapers", "Winter scenes, ready to go.", scenes)
+                        section("Plain — decorate them yourself",
+                                "Lots of open snow and empty walls. Add trees, snowmen, lights and more from Decorations.", plain)
+                        VStack(alignment: .leading, spacing: 10) {
+                            header("Your own", "Use any photo or video from your Mac.")
+                            LazyVGrid(columns: columns, spacing: 18) {
+                                ForEach(mine) { w in tile(w) }
+                                uploadTile
+                            }
+                        }
+                        .id("mine")
                     }
                     .padding(20)
+                    .padding(.top, 16)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: WallpaperPickerController.didAddWallpaper)) { note in
+                    selectedID = note.object as? String
+                    withAnimation { reader.scrollTo("mine", anchor: .top) }
                 }
             }
 
             Divider()
             HStack(spacing: 12) {
-                Button("Add My Own Photo or Video…") { WallpaperPickerController.addOwn() }
                 Button("Restore My Original Wallpaper") { WallpaperManager.shared.restoreOriginal() }
                     .disabled(currentID == nil)
                 Spacer()
@@ -171,18 +151,49 @@ struct WallpaperPickerView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: WallpaperManager.didChange)) { _ in
             currentID = WallpaperManager.shared.currentID
-            recentIDs = WallpaperManager.shared.recentIDs
         }
         .onReceive(NotificationCenter.default.publisher(for: WallpaperLibrary.didChange)) { _ in
             library = WallpaperLibrary.shared.all
-            categories = WallpaperLibrary.shared.categories
-            recentIDs = WallpaperManager.shared.recentIDs
             if let id = selectedID, !library.contains(where: { $0.id == id }) { selectedID = nil }
         }
-        .onReceive(NotificationCenter.default.publisher(for: WallpaperPickerController.didAddWallpaper)) { note in
-            category = WallpaperLibrary.mineCategory
-            selectedID = note.object as? String
+    }
+
+    private func header(_ title: String, _ subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.title3.weight(.semibold))
+            Text(subtitle).font(.callout).foregroundStyle(.secondary)
         }
+    }
+
+    @ViewBuilder private func section(_ title: String, _ subtitle: String, _ items: [Wallpaper]) -> some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                header(title, subtitle)
+                LazyVGrid(columns: columns, spacing: 18) {
+                    ForEach(items) { w in tile(w) }
+                }
+            }
+        }
+    }
+
+    /// The last tile: add a photo or video from your Mac.
+    private var uploadTile: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(spacing: 8) {
+                Image(systemName: "square.and.arrow.up").font(.system(size: 26, weight: .medium))
+                Text("Upload from your Mac").font(.callout.weight(.semibold))
+                Text("Photo or video").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(height: 140)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.08)))
+            .overlay(RoundedRectangle(cornerRadius: 10)
+                .stroke(Color.accentColor.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+            Text(" ").font(.callout)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { WallpaperPickerController.addOwn() }
+        .help("Choose a photo or video from your Mac")
     }
 
     @ViewBuilder private func tile(_ w: Wallpaper) -> some View {
