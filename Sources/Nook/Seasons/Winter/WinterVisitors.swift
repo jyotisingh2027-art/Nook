@@ -18,6 +18,7 @@ final class WinterVisitors {
     private var nextAnimalAt = Double.random(in: 6...12)     // the first visitor comes soon
     private var nextShovelCheckAt = 6.0
     private var shovellerRestUntil = 0.0
+    private var lastWorkerAt = 0.0          // when a snow clearer last came
     private var checkSettingAt = 0.0
     private var enabled = Settings.shared.visitorsOn
 
@@ -61,7 +62,10 @@ final class WinterVisitors {
             if update(v, dt: dt, piles: piles) {
                 i += 1
             } else {
-                if v.isWorker { shovellerRestUntil = clock + (demo ? 3 : Double.random(in: 4...9)) }
+                if v.isWorker {
+                    shovellerRestUntil = clock + (demo ? 3 : Double.random(in: 4...9))
+                    lastWorkerAt = clock
+                }
                 v.node.removeFromParent()
                 visitors.remove(at: i)
             }
@@ -137,7 +141,8 @@ final class WinterVisitors {
     /// the person with the shovel.
     private func spawnSnowClearerIfNeeded(_ piles: [SurfaceKey: SnowPile], visibleTop: CGFloat) {
         let deep = usablePiles(piles, minWidth: 170, headroom: 80, visibleTop: visibleTop)
-            .filter { $0.fullness > (demo ? 0.15 : 0.25) }
+            // Someone comes once snow is a quarter deep, and at least every minute or so for any snow at all.
+            .filter { $0.fullness > (demo ? 0.15 : (clock - lastWorkerAt > 60 ? 0.04 : 0.25)) }
             .max { $0.fullness < $1.fullness }
         guard let pile = deep else { return }
         let dir: CGFloat = Bool.random() ? 1 : -1
