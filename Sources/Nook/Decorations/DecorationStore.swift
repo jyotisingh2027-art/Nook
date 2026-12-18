@@ -178,7 +178,8 @@ enum StringLightsGeometry {
         if let b = d.bends, b.count == 2 { return b }
         let a = d.point, z = d.point2
         let dip = hypot(z.x - a.x, z.y - a.y) * CGFloat(d.sag) * 0.5
-        return [1.0 / 3, 2.0 / 3].map { (t: CGFloat) in
+        let thirds: [CGFloat] = [1.0 / 3, 2.0 / 3]
+        return thirds.map { t in
             CGPoint(x: a.x + (z.x - a.x) * t, y: a.y + (z.y - a.y) * t - dip * 4 * t * (1 - t))
         }
     }
