@@ -71,7 +71,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(header)
         menu.addItem(.separator())
 
-        // Everything for winter lives in the Winter submenu; the other seasons are on their way.
+        // Everything for winter is gathered here, then listed under the Winter heading below.
         let winter = NSMenu()
 
         // Play Game
@@ -244,18 +244,30 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         winter.addItem(visitors)
 
 
-        // The seasons
+        // The seasons. Winter (the season that's on) shows its options right underneath, so
+        // Play Game, Wallpaper, Decorations and the rest open to the left of the menu; the
+        // other seasons are listed after it, greyed out until they're ready.
         for season in SeasonChoice.allCases {
             let item = NSMenuItem(title: season.isAvailable ? season.title : "\(season.title) (coming soon)",
                                   action: nil, keyEquivalent: "")
             item.image = NSImage(systemSymbolName: season.symbol, accessibilityDescription: nil)
             if season == .winter {
-                item.submenu = winter
+                item.attributedTitle = NSAttributedString(string: season.title,
+                                                          attributes: [.font: NSFont.menuFont(ofSize: 0).withWeight(.semibold)])
+                item.action = #selector(seasonHeader)
+                item.target = self
                 item.state = .on
+                menu.addItem(item)
+                for option in winter.items {
+                    winter.removeItem(option)
+                    option.indentationLevel = 1
+                    menu.addItem(option)
+                }
+                menu.addItem(.separator())
             } else {
                 item.isEnabled = false
+                menu.addItem(item)
             }
-            menu.addItem(item)
         }
 
         menu.addItem(.separator())
@@ -285,6 +297,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         guard let raw = sender.representedObject as? String, let mode = AppMode(rawValue: raw) else { return }
         Settings.shared.mode = mode
     }
+
+    /// The season's own row is a heading; clicking it just closes the menu.
+    @objc private func seasonHeader() {}
 
     @objc private func pickFog(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
@@ -347,4 +362,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func togglePause() { Settings.shared.isPaused.toggle() }
 
     @objc private func quit() { NSApp.terminate(nil) }
+}
+
+private extension NSFont {
+    func withWeight(_ weight: NSFont.Weight) -> NSFont {
+        NSFont.systemFont(ofSize: pointSize, weight: weight)
+    }
 }
