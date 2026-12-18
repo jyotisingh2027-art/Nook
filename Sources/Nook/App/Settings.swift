@@ -12,29 +12,30 @@ enum SnowAmount: String, CaseIterable {
     }
 
     /// Multiplier applied to the base number of flakes.
+    /// (Medium is what Heavy used to be; Light what Medium used to be; Heavy is a blizzard.)
     var density: Double {
         switch self {
-        case .light: return 1.0
-        case .medium: return 2.0
-        case .heavy: return 3.0
+        case .light: return 2.0
+        case .medium: return 3.0
+        case .heavy: return 5.0
         }
     }
 
     /// Multiplier applied to how fast flakes fall.
     var speed: Double {
         switch self {
-        case .light: return 1.3
-        case .medium: return 1.4
-        case .heavy: return 2.0
+        case .light: return 1.4
+        case .medium: return 2.0
+        case .heavy: return 2.8
         }
     }
 
-    /// How quickly snow piles up on windows (1 = the pace you approved).
+    /// How quickly snow piles up on windows and the Dock.
     var buildUp: Double {
         switch self {
-        case .light: return 0.8
-        case .medium: return 1.0
-        case .heavy: return 1.4
+        case .light: return 1.0
+        case .medium: return 1.4
+        case .heavy: return 2.0
         }
     }
 }

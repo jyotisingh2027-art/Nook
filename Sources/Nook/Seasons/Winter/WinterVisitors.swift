@@ -350,7 +350,7 @@ final class WinterVisitors {
 
         v.puffTimer -= dt
         if v.puffTimer <= 0 {
-            v.puffTimer = 0.45
+            v.puffTimer = 0.2
             exhaustPuff(at: CGPoint(x: v.pos.x + v.dir * VisitorArt.ploughExhaust.x, y: v.pos.y + VisitorArt.ploughExhaust.y), dir: v.dir)
         }
         guard !v.leaving else { return }
@@ -377,16 +377,21 @@ final class WinterVisitors {
     }
 
     private func exhaustPuff(at p: CGPoint, dir: CGFloat) {
+        // Thick, dark smoke that billows up and drifts back as it fades.
         let puff = SKSpriteNode(texture: SnowTextures.shared.dot)
-        puff.color = NSColor(white: 0.55, alpha: 1)
+        puff.color = NSColor(white: CGFloat.random(in: 0.22...0.36), alpha: 1)
         puff.colorBlendFactor = 1
-        puff.alpha = 0.55
-        puff.size = CGSize(width: 7, height: 7)
+        puff.alpha = 0.9
+        let d = CGFloat.random(in: 11...15)
+        puff.size = CGSize(width: d, height: d)
         puff.position = p
         puff.zPosition = 19
         layer.addChild(puff)
+        let rise = SKAction.moveBy(x: -dir * CGFloat.random(in: 20...34), y: CGFloat.random(in: 38...52), duration: 1.7)
+        rise.timingMode = .easeOut
         puff.run(.sequence([
-            .group([.moveBy(x: -dir * 14, y: 22, duration: 1.1), .scale(to: 2.6, duration: 1.1), .fadeOut(withDuration: 1.1)]),
+            .group([rise, .scale(to: 3.6, duration: 1.7),
+                    .sequence([.wait(forDuration: 0.6), .fadeOut(withDuration: 1.1)])]),
             .removeFromParent()
         ]))
     }
