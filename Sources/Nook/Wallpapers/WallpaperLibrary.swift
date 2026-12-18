@@ -18,6 +18,8 @@ final class WallpaperLibrary {
     static let didChange = Notification.Name("NookWallpaperLibraryDidChange")
 
     static let mineCategory = "Mine"
+    /// Built-in wallpapers with this category (in catalog.json) are listed under "Plain — decorate them yourself".
+    static let plainCategory = "Plain"
 
     private(set) var builtIn: [Wallpaper] = []
     private(set) var custom: [Wallpaper] = []
@@ -49,7 +51,7 @@ final class WallpaperLibrary {
     func wallpaper(id: String) -> Wallpaper? { all.first { $0.id == id } }
 
     func reload() {
-        builtIn = loadBuiltIn() + PlainBackdrops.all()
+        builtIn = loadBuiltIn()
         custom = loadCustom()
         NotificationCenter.default.post(name: WallpaperLibrary.didChange, object: self)
     }

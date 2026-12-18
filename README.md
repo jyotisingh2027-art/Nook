@@ -3,12 +3,14 @@
 A cozy desktop overlay for macOS. Seasonal weather and little toys live on top of your real desktop. Version 1 is winter.
 
 - Gentle snowfall that settles on the tops of your windows and the Dock
+- Winter fog (Off, Low, Medium or High): soft mist drifting low across the desktop, clearing away from your windows
+- The menu is organised by season: Winter holds everything (games, wallpaper, decorations, snow, fog, visitors); Spring, Summer, Monsoon and Autumn are coming soon
 - Winter visitors: reindeer and bunnies wander by, and as soon as snow piles up a snow clearer comes, either a person with a shovel or a little snow plough tractor (with a flashing beacon) that drives along the Dock pushing the snow off
 - Snow fits the Dock edge to edge if you allow it: choose **Fit Dock Snow Exactly…** in the menu and turn on Nook under System Settings → Privacy & Security → Accessibility (Nook only uses this to measure the Dock). Without it, Nook estimates the Dock's width
 - Fling or resize a window and its snow flies off. Close one and its snow tumbles down
 - Snow stays out of your open windows, and clicks always go through to your apps
 - Wallpapers you can pick from, plus your own photos or videos
-- Wallpaper picker in three parts: ready-made winter **Wallpapers**, **Plain** backdrops to decorate yourself (open snowfields and empty cosy rooms, drawn at your screen's size), and **Your own** with an Upload from your Mac tile for any photo or video
+- Wallpaper picker in three parts: ready-made winter **Wallpapers**, **Plain** backdrops to decorate yourself (any catalog entry with the category "Plain"), and **Your own** with an Upload from your Mac tile for any photo or video
 - Desktop decorations you design yourself: Christmas trees, snowmen, string lights, wreaths and more
 - **Catch the Gift** mode: every so often a glowing gift drifts down with the snow. Click it before it lands to catch it. Keep a streak going and gifts fall a little faster; catches unlock the six Surprise Extras decorations (1, 3, 6, 10, 15 and 21 gifts). Your score and best streak show in the menu Watch out for yetis: they burst in from any edge of the screen (the sides, the top or along the bottom) and bound through the air to snatch gifts before you do, then run off with them (click one to chase it off). The pack grows as the game speeds up, one more yeti every 10 points, up to 4 at once
 - **Snowball Fight** mode: cheeky snowmen pop up on top of your windows, the Dock or the bottom of the screen and lob snowballs at you. Incoming snowballs swell as they get closer and splat on your screen, then slide down and melt. Click a snowman to throw one back (bonk!), hold ⌥ Option and click to throw anywhere, or click an incoming snowball to swat it away. If you move or close the window a snowman is standing on, it tumbles off. Note: while you hold Option in this mode, clicks go to Nook instead of your apps. You have 5 lives and a score: a bonk is 10 points, plus 5 for each bonk in a row (up to 30); a block is 5; each splat costs a life. Snowmen come quicker and throw faster as your score climbs, and a Game Over card shows your best game

@@ -33,6 +33,8 @@ class SeasonScene: SKScene {
     var snowDensity: Double = 1.0
     var snowSpeed: Double = 1.0
     var snowBuildUp: Double = 1.0
+    /// How thick the fog is: 0 off … 1 thick (seasons that have fog use it).
+    var fogLevel: Double = 0
     var energySaving = false
 
     init(screenFrame: CGRect, visibleTop: CGFloat) {

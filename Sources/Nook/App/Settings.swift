@@ -39,6 +39,48 @@ enum SnowAmount: String, CaseIterable {
     }
 }
 
+enum FogAmount: String, CaseIterable {
+    case off, low, medium, high
+
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .low: return "Low"
+        case .medium: return "Medium"
+        case .high: return "High"
+        }
+    }
+
+    /// How thick the fog is, from 0 (none) to 1.
+    var level: Double {
+        switch self {
+        case .off: return 0
+        case .low: return 0.33
+        case .medium: return 0.66
+        case .high: return 1
+        }
+    }
+}
+
+/// The seasons. Winter is here now; the others are being built.
+enum SeasonChoice: String, CaseIterable {
+    case winter, spring, summer, monsoon, autumn
+
+    var title: String { rawValue.capitalized }
+
+    var symbol: String {
+        switch self {
+        case .winter: return "snowflake"
+        case .spring: return "camera.macro"
+        case .summer: return "sun.max.fill"
+        case .monsoon: return "cloud.rain.fill"
+        case .autumn: return "leaf.fill"
+        }
+    }
+
+    var isAvailable: Bool { self == .winter }
+}
+
 /// Only one mode runs at a time.
 enum AppMode: String, CaseIterable {
     case cozy, catchGift, snowballFight, focus
@@ -69,6 +111,11 @@ final class Settings {
     var snowAmount: SnowAmount {
         get { SnowAmount(rawValue: defaults.string(forKey: "snowAmount") ?? "") ?? .medium }
         set { defaults.set(newValue.rawValue, forKey: "snowAmount"); changed() }
+    }
+
+    var fogAmount: FogAmount {
+        get { FogAmount(rawValue: defaults.string(forKey: "fogAmount") ?? "") ?? .off }
+        set { defaults.set(newValue.rawValue, forKey: "fogAmount"); changed() }
     }
 
     var mode: AppMode {

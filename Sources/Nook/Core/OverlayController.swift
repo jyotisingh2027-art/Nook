@@ -178,6 +178,7 @@ final class OverlayController: WindowTrackerObserver {
             o.scene.snowDensity = amount.density
             o.scene.snowSpeed = amount.speed
             o.scene.snowBuildUp = amount.buildUp
+            o.scene.fogLevel = Settings.shared.fogAmount.level
             o.scene.giftLayer.isActive = giftsOn
             o.scene.snowballLayer.isActive = snowballsOn
             o.scene.giftLayer.isFrozen = Settings.shared.gamePaused

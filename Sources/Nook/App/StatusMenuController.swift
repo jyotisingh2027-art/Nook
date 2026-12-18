@@ -63,28 +63,16 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         let settings = Settings.shared
 
-        let headerText = settings.mode == .cozy ? "Nook · Winter"
-            : (settings.mode.isGame ? "Nook · \(settings.gamePaused ? "Paused" : "Playing") \(settings.mode.title)" : "Nook · Winter · \(settings.mode.title)")
+        let headerText = settings.mode.isGame
+            ? "Nook · \(settings.gamePaused ? "Paused" : "Playing") \(settings.mode.title)" : "Nook"
         let header = NSMenuItem(title: headerText,
                                 action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
         menu.addItem(.separator())
 
-        // Mode
-        let modeItem = NSMenuItem(title: "Mode", action: nil, keyEquivalent: "")
-        let modeMenu = NSMenu()
-        for mode in AppMode.allCases where !mode.isGame {
-            let title = mode.isAvailable ? mode.title : "\(mode.title) (coming soon)"
-            let item = NSMenuItem(title: title, action: mode.isAvailable ? #selector(pickMode(_:)) : nil, keyEquivalent: "")
-            item.target = self
-            item.representedObject = mode.rawValue
-            item.state = settings.mode == mode ? .on : .off
-            item.isEnabled = mode.isAvailable
-            modeMenu.addItem(item)
-        }
-        modeItem.submenu = modeMenu
-        menu.addItem(modeItem)
+        // Everything for winter lives in the Winter submenu; the other seasons are on their way.
+        let winter = NSMenu()
 
         // Play Game
         let gameItem = NSMenuItem(title: "Play Game", action: nil, keyEquivalent: "")
@@ -115,7 +103,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             gameMenu.addItem(end)
         }
         gameItem.submenu = gameMenu
-        menu.addItem(gameItem)
+        winter.addItem(gameItem)
 
         // Catch the Gift score
         if settings.mode == .catchGift {
@@ -133,7 +121,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 lines.append("Yeti: chased off \(stats.impsShooed)   ·   gifts stolen \(stats.giftsStolen)")
             }
             if settings.isPaused { lines.append("Resume the snow to keep playing") }
-            addInfo(lines, to: menu)
+            addInfo(lines, to: winter)
         }
 
         // Snowball Fight score and controls
@@ -149,7 +137,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 "Click an incoming snowball to swat it away."
             ]
             if settings.isPaused { lines.append("Resume the snow to keep playing") }
-            addInfo(lines, to: menu)
+            addInfo(lines, to: winter)
         }
 
         // Wallpaper
@@ -167,7 +155,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         restore.isEnabled = WallpaperManager.shared.currentID != nil
         wallMenu.addItem(restore)
         wallItem.submenu = wallMenu
-        menu.addItem(wallItem)
+        winter.addItem(wallItem)
 
         // Decorations
         let decoItem = NSMenuItem(title: "Decorations", action: nil, keyEquivalent: "")
@@ -195,7 +183,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         removeAll.isEnabled = !store.items.isEmpty
         decoMenu.addItem(removeAll)
         decoItem.submenu = decoMenu
-        menu.addItem(decoItem)
+        winter.addItem(decoItem)
 
         // Snow amount
         let amountItem = NSMenuItem(title: "Snow Amount", action: nil, keyEquivalent: "")
@@ -208,31 +196,58 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             amountMenu.addItem(item)
         }
         amountItem.submenu = amountMenu
-        menu.addItem(amountItem)
+        winter.addItem(amountItem)
+
+        // Fog
+        let fogItem = NSMenuItem(title: "Fog", action: nil, keyEquivalent: "")
+        let fogMenu = NSMenu()
+        for amount in FogAmount.allCases {
+            let item = NSMenuItem(title: amount.title, action: #selector(pickFog(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = amount.rawValue
+            item.state = settings.fogAmount == amount ? .on : .off
+            fogMenu.addItem(item)
+        }
+        fogItem.submenu = fogMenu
+        winter.addItem(fogItem)
 
         let clear = NSMenuItem(title: "Brush Snow Off Windows", action: #selector(clearSnow), keyEquivalent: "")
         clear.target = self
         clear.isEnabled = !settings.isPaused
-        menu.addItem(clear)
+        winter.addItem(clear)
 
         // Snow lines up with the Dock's edges exactly once Nook may read the Dock's size.
         if !DockInfo.canMeasureExactly {
             let fit = NSMenuItem(title: "Fit Dock Snow Exactly…", action: #selector(fitDockSnow), keyEquivalent: "")
             fit.target = self
             fit.toolTip = "Lets Nook read the Dock's exact width (Accessibility permission), so snow covers the whole Dock."
-            menu.addItem(fit)
+            winter.addItem(fit)
         }
 
         let visitors = NSMenuItem(title: "Winter Visitors (reindeer, bunnies, snow clearers)", action: #selector(toggleVisitors), keyEquivalent: "")
         visitors.target = self
         visitors.state = settings.visitorsOn ? .on : .off
-        menu.addItem(visitors)
+        winter.addItem(visitors)
 
-        menu.addItem(.separator())
+        winter.addItem(.separator())
 
         let pause = NSMenuItem(title: settings.isPaused ? "Resume Snow" : "Pause Snow", action: #selector(togglePause), keyEquivalent: "")
         pause.target = self
-        menu.addItem(pause)
+        winter.addItem(pause)
+
+        // The seasons
+        for season in SeasonChoice.allCases {
+            let item = NSMenuItem(title: season.isAvailable ? season.title : "\(season.title) (coming soon)",
+                                  action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: season.symbol, accessibilityDescription: nil)
+            if season == .winter {
+                item.submenu = winter
+                item.state = .on
+            } else {
+                item.isEnabled = false
+            }
+            menu.addItem(item)
+        }
 
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Nook", action: #selector(quit), keyEquivalent: "q")
@@ -253,6 +268,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func pickMode(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let mode = AppMode(rawValue: raw) else { return }
         Settings.shared.mode = mode
+    }
+
+    @objc private func pickFog(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
+        Settings.shared.fogAmount = amount
     }
 
     @objc private func pickAmount(_ sender: NSMenuItem) {

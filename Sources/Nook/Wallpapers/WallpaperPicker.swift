@@ -98,9 +98,9 @@ struct WallpaperPickerView: View {
     private let columns = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 16)]
 
     /// Finished pictures, ready to use as they are.
-    private var scenes: [Wallpaper] { library.filter { !$0.isCustom && $0.category != PlainBackdrops.category } }
+    private var scenes: [Wallpaper] { library.filter { !$0.isCustom && $0.category != WallpaperLibrary.plainCategory } }
     /// Calm backdrops with lots of open space, for decorating yourself.
-    private var plain: [Wallpaper] { library.filter { $0.category == PlainBackdrops.category } }
+    private var plain: [Wallpaper] { library.filter { $0.category == WallpaperLibrary.plainCategory } }
     /// Photos and videos you've added.
     private var mine: [Wallpaper] { library.filter { $0.isCustom } }
 

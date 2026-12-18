@@ -79,9 +79,13 @@ final class WinterScene: SeasonScene {
     private let pileLayer = SKNode()
     private let chunkLayer = SKNode()
     private let visitors = WinterVisitors()
+    private let fog = WinterFog()
 
     override init(screenFrame: CGRect, visibleTop: CGFloat) {
         super.init(screenFrame: screenFrame, visibleTop: visibleTop)
+        fog.layer.zPosition = 1          // a soft veil low over the desktop, behind the snow
+        addChild(fog.layer)
+        fog.isCovered = { [unowned self] p in self.insideWindow(p) }
         addChild(pileLayer)
         addChild(visitors.layer)
         addChild(chunkLayer)
@@ -158,6 +162,7 @@ final class WinterScene: SeasonScene {
         pileLayer.isHidden = !weatherVisible
         chunkLayer.isHidden = !weatherVisible
         visitors.layer.isHidden = !weatherVisible
+        fog.layer.isHidden = !weatherVisible
     }
 
     override func update(_ currentTime: TimeInterval) {
@@ -174,6 +179,9 @@ final class WinterScene: SeasonScene {
         let speed = CGFloat(snowSpeed)
         // More and faster flakes means more landings; keep the pile-up pace steady.
         let landAmount = CGFloat(0.6 * snowBuildUp / (snowDensity * snowSpeed))
+
+        fog.level = fogLevel
+        fog.step(dt: dt, size: size, wind: wind, clock: clock)
 
         for i in flakes.indices {
             var f = flakes[i]
