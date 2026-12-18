@@ -80,14 +80,12 @@ final class WinterVisitors {
 
     private func usablePiles(_ piles: [SurfaceKey: SnowPile], minWidth: CGFloat, headroom: CGFloat, visibleTop: CGFloat) -> [SnowPile] {
         piles.values.filter { p in
-            // The ground may pass behind windows (visitors just walk behind them too).
-            if p.key == .ground { return p.width >= minWidth }
+            // The Dock (or the bottom of the screen when there's no Dock) is always open to visitors,
+            // whatever windows are open: they're drawn on top, so they're always in sight.
+            if p.key == .dock || p.key == .ground { return p.width >= minWidth }
+            // Window tops need room above them and an edge that isn't hidden behind another window.
             guard p.width >= minWidth, p.hiddenColumns.isEmpty,
                   p.origin.y > -4, p.origin.y + headroom < visibleTop else { return false }
-            // Skip tops that another window (or one of Nook's panels) sits over.
-            for f in [0.15, 0.5, 0.85] as [CGFloat] {
-                if isCovered(CGPoint(x: p.origin.x + p.width * f, y: p.origin.y + headroom * 0.5)) { return false }
-            }
             return true
         }
     }
