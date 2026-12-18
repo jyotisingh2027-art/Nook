@@ -55,7 +55,7 @@ final class DecorationInteraction {
         original = nil
         store.saveNow()
         NSCursor.openHand.set()
-        if !moved { DecorationEditorController.shared.show() }
+        // A click just selects it (showing its handles); right-click → Edit… opens the editor.
         onDragEnded?()
     }
 

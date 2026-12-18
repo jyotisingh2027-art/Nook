@@ -175,18 +175,41 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let decoItem = NSMenuItem(title: "Decorations", action: nil, keyEquivalent: "")
         let decoMenu = NSMenu()
         let store = DecorationStore.shared
-        // Every decoration and its varieties as pictures, shown as soon as you hover over Decorations.
-        let gallery = DecorationMenuGallery(maxHeight: min(620, (NSScreen.main?.visibleFrame.height ?? 900) - 160))
-        gallery.onPick = { kind, options in
-            var draft = PlacedDecoration(kind: kind, x: 0, y: 0)
-            draft.options = options
-            DecorationStore.shared.place(draft)
-            DecorationEditorController.shared.show()
+        // Every decoration, grouped. Hovering over one opens a side panel with all its choices
+        // as pictures and an Add to Desktop button, all inside the menu.
+        let panelHeight = min(640, (NSScreen.main?.visibleFrame.height ?? 900) - 140)
+        for group in DecorationKind.Group.allCases {
+            let header = NSMenuItem(title: group.rawValue.uppercased(), action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            decoMenu.addItem(header)
+            for kind in DecorationKind.allCases where kind.group == group {
+                let unlocked = store.isUnlocked(kind)
+                let item = NSMenuItem(title: unlocked ? kind.title : "\(kind.title) (catch gifts to unlock)", action: nil, keyEquivalent: "")
+                let thumb = DecorationThumbnails.image(kind: kind, options: [:])
+                let k = 22 / max(thumb.size.width, thumb.size.height)
+                let icon = NSImage(size: NSSize(width: 24, height: 24), flipped: false) { rect in
+                    let s = NSSize(width: thumb.size.width * k, height: thumb.size.height * k)
+                    thumb.draw(in: NSRect(x: rect.midX - s.width / 2, y: rect.midY - s.height / 2, width: s.width, height: s.height))
+                    return true
+                }
+                item.image = icon
+                item.indentationLevel = 1
+                if unlocked {
+                    let panel = DecorationOptionsMenuView(kind: kind, maxHeight: panelHeight)
+                    panel.onAdd = { d in
+                        DecorationStore.shared.place(d)
+                    }
+                    let panelItem = NSMenuItem()
+                    panelItem.view = panel
+                    let sub = NSMenu()
+                    sub.addItem(panelItem)
+                    item.submenu = sub
+                } else {
+                    item.isEnabled = false
+                }
+                decoMenu.addItem(item)
+            }
         }
-        gallery.onOpenEditor = { DecorationEditorController.shared.show() }
-        let galleryItem = NSMenuItem()
-        galleryItem.view = gallery
-        decoMenu.addItem(galleryItem)
         decoMenu.addItem(.separator())
         let hide = NSMenuItem(title: "Hide Decorations", action: #selector(toggleDecorations), keyEquivalent: "")
         hide.target = self
