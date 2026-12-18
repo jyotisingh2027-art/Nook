@@ -83,7 +83,7 @@ final class WinterScene: SeasonScene {
 
     override init(screenFrame: CGRect, visibleTop: CGFloat) {
         super.init(screenFrame: screenFrame, visibleTop: visibleTop)
-        fog.layer.zPosition = 1          // a soft veil low over the desktop, behind the snow
+        fog.layer.zPosition = 1          // a misty veil over the whole screen, behind the falling snow
         addChild(fog.layer)
         fog.isCovered = { [unowned self] p in self.insideWindow(p) }
         addChild(pileLayer)
