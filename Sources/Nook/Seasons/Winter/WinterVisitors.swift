@@ -348,11 +348,6 @@ final class WinterVisitors {
         v.u += v.dir * (pushing ? 62 : 85) * dt
         v.setTexture(VisitorArt.plough(Int(v.workT / 0.09), snowy: pushing))
 
-        v.puffTimer -= dt
-        if v.puffTimer <= 0 {
-            v.puffTimer = 0.2
-            exhaustPuff(at: CGPoint(x: v.pos.x + v.dir * VisitorArt.ploughExhaust.x, y: v.pos.y + VisitorArt.ploughExhaust.y), dir: v.dir)
-        }
         guard !v.leaving else { return }
 
         // Clear the strip in front of the blade, leaving a thin dusting.
@@ -360,38 +355,34 @@ final class WinterVisitors {
         let lo = max(0, Int(a / SnowPile.columnWidth)), hi = min(pile.heights.count, Int(b / SnowPile.columnWidth) + 1)
         if lo < hi { v.cleared += pile.scoop(columns: lo..<hi, keep: pile.maxHeight * 0.08) }
 
-        // The snow sprays up off the blade and falls away.
-        v.kickTimer -= dt
-        if v.kickTimer <= 0 && v.cleared > 0.6 {
-            v.kickTimer = 0.08
-            let n = min(3, 1 + Int(v.cleared / 10))
-            let size = min(7, max(2.5, sqrt(v.cleared / CGFloat(n)) * 1.3))
-            let front = CGPoint(x: pile.origin.x + bladeU, y: v.pos.y + 18 * VisitorArt.displayScale)
-            for _ in 0..<n {
-                throwSnow(CGPoint(x: front.x + CGFloat.random(in: -4...4), y: front.y),
-                          CGVector(dx: v.dir * CGFloat.random(in: 30...120), dy: CGFloat.random(in: 110...220)),
-                          size, v.key)
-            }
+        // Like a real snow blower, the snow it scoops up shoots out of the chute on top in an arc
+        // backwards. It's just for show: this spray never lands or piles up anywhere.
+        v.puffTimer -= dt
+        if v.puffTimer <= 0, pushing || v.cleared > 0.3 {
+            v.puffTimer = 0.035
+            let chute = CGPoint(x: v.pos.x + v.dir * VisitorArt.ploughExhaust.x, y: v.pos.y + VisitorArt.ploughExhaust.y)
+            for _ in 0..<(pushing ? 3 : 2) { sprayFlake(from: chute, dir: v.dir) }
             v.cleared = 0
         }
     }
 
-    private func exhaustPuff(at p: CGPoint, dir: CGFloat) {
-        // Thick, dark smoke that billows up and drifts back as it fades.
-        let puff = SKSpriteNode(texture: SnowTextures.shared.dot)
-        puff.color = NSColor(white: CGFloat.random(in: 0.22...0.36), alpha: 1)
-        puff.colorBlendFactor = 1
-        puff.alpha = 0.9
-        let d = CGFloat.random(in: 11...15)
-        puff.size = CGSize(width: d, height: d)
-        puff.position = p
-        puff.zPosition = 19
-        layer.addChild(puff)
-        let rise = SKAction.moveBy(x: -dir * CGFloat.random(in: 20...34), y: CGFloat.random(in: 38...52), duration: 1.7)
-        rise.timingMode = .easeOut
-        puff.run(.sequence([
-            .group([rise, .scale(to: 3.6, duration: 1.7),
-                    .sequence([.wait(forDuration: 0.6), .fadeOut(withDuration: 1.1)])]),
+    /// One flake of the blower's spray: up and backwards in an arc, then falling and fading away.
+    private func sprayFlake(from p: CGPoint, dir: CGFloat) {
+        let flake = SKSpriteNode(texture: SnowTextures.shared.dot)
+        flake.color = ModeEffects.snowColours.randomElement()!
+        flake.colorBlendFactor = 1
+        let d = CGFloat.random(in: 3...7)
+        flake.size = CGSize(width: d, height: d)
+        flake.position = CGPoint(x: p.x + CGFloat.random(in: -2...2), y: p.y)
+        flake.zPosition = 19
+        layer.addChild(flake)
+        let back = -dir * CGFloat.random(in: 50...120)
+        let up = SKAction.moveBy(x: back * 0.55, y: CGFloat.random(in: 45...85), duration: 0.35)
+        up.timingMode = .easeOut
+        let down = SKAction.moveBy(x: back * 0.45, y: -CGFloat.random(in: 70...120), duration: 0.5)
+        down.timingMode = .easeIn
+        flake.run(.sequence([
+            .group([.sequence([up, down]), .sequence([.wait(forDuration: 0.45), .fadeOut(withDuration: 0.4)])]),
             .removeFromParent()
         ]))
     }
