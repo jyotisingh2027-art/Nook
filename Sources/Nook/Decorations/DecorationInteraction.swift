@@ -17,6 +17,11 @@ final class DecorationInteraction {
 
     func mouseDown(at p: CGPoint, event: NSEvent) {
         guard let hit = store.hitTest(p) else { return }
+        if hit.part == .remove {
+            store.remove(hit.id)
+            store.selectedID = nil
+            return
+        }
         store.selectedID = hit.id
         store.bringToFront(hit.id)
         moved = false
@@ -39,6 +44,8 @@ final class DecorationInteraction {
             d.x += dx; d.y += dy
         case .end2:
             d.x2 += dx; d.y2 += dy
+        case .remove:
+            break
         case .bend1, .bend2:
             // Shaping the strand: move one of the two middle points.
             var b = StringLightsGeometry.bendPoints(d)

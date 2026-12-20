@@ -109,10 +109,23 @@ final class DecorationStore: ObservableObject {
 
     // MARK: - Hit testing (global coordinates)
 
-    enum Part { case body, end1, end2, bend1, bend2 }
+    enum Part { case body, end1, end2, bend1, bend2, remove }
+
+    /// Where the red ✕ sits on a selected decoration, in screen coordinates: the top-right
+    /// corner of its outline (for string lights, just above the first end).
+    func removeButtonPoint(_ d: PlacedDecoration) -> CGPoint {
+        if d.kind == .lights { return CGPoint(x: d.x, y: d.y + 26) }
+        let r = DecorationRenderer.shared.render(d)
+        return CGPoint(x: d.x + r.size.width / 2 + 6, y: d.y + r.size.height + 6)
+    }
 
     func hitTest(_ p: CGPoint) -> (id: UUID, part: Part)? {
         guard !isHidden else { return nil }
+        // The ✕ on the selected decoration comes first, so it works even where things overlap.
+        if let id = selectedID, let d = items.first(where: { $0.id == id }) {
+            let b = removeButtonPoint(d)
+            if hypot(p.x - b.x, p.y - b.y) < 14 { return (id, .remove) }
+        }
         for d in items.reversed() {
             if d.kind == .lights {
                 if hypot(p.x - d.x, p.y - d.y) < 16 { return (d.id, .end1) }

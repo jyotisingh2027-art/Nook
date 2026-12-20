@@ -100,7 +100,9 @@ final class DecorationSprite: SKNode {
         }
         setOutline(selected, key: "S\(r.size)") {
             let rect = CGRect(x: -r.size.width / 2 - 6, y: -6, width: r.size.width + 12, height: r.size.height + 12)
-            return SKShapeNode(rect: rect, cornerRadius: 10)
+            let o = SKShapeNode(rect: rect, cornerRadius: 10)
+            o.addChild(self.removeButton(at: CGPoint(x: rect.maxX, y: rect.maxY)))
+            return o
         }
     }
 
@@ -154,7 +156,10 @@ final class DecorationSprite: SKNode {
         for p in StringLightsGeometry.bendPoints(d) {
             path.addEllipse(in: CGRect(x: p.x - origin.x - 7, y: p.y - origin.y - 7, width: 14, height: 14))
         }
-        return SKShapeNode(path: path)
+        let o = SKShapeNode(path: path)
+        let b = DecorationStore.shared.removeButtonPoint(d)
+        o.addChild(removeButton(at: CGPoint(x: b.x - origin.x, y: b.y - origin.y)))
+        return o
     }
 
     private func lightColors(_ name: String) -> [CGColor] {
@@ -187,6 +192,26 @@ final class DecorationSprite: SKNode {
         addChild(o)
         outline = o
         outlineKey = key
+    }
+
+    /// A red circle with a white ✕: click it to remove the selected decoration.
+    private func removeButton(at p: CGPoint) -> SKNode {
+        let circle = SKShapeNode(circleOfRadius: 11)
+        circle.fillColor = NSColor(red: 0.9, green: 0.22, blue: 0.24, alpha: 1)
+        circle.strokeColor = .white
+        circle.lineWidth = 2
+        circle.glowWidth = 0
+        circle.position = p
+        circle.zPosition = 1
+        let cross = CGMutablePath()
+        cross.move(to: CGPoint(x: -4.5, y: -4.5)); cross.addLine(to: CGPoint(x: 4.5, y: 4.5))
+        cross.move(to: CGPoint(x: -4.5, y: 4.5)); cross.addLine(to: CGPoint(x: 4.5, y: -4.5))
+        let x = SKShapeNode(path: cross)
+        x.strokeColor = .white
+        x.lineWidth = 2.5
+        x.lineCap = .round
+        circle.addChild(x)
+        return circle
     }
 
     private func glowNode(color: CGColor, size: CGFloat) -> SKSpriteNode {
