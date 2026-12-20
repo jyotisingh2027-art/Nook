@@ -139,6 +139,8 @@ final class WinterVisitors {
     /// Someone comes to clear the deepest snow as soon as it starts piling up. Long stretches
     /// (the Dock, the ground, wide windows) usually get the snow plough tractor; the rest get
     /// the person with the shovel.
+    private var lastClearerWasPlough = false
+
     private func spawnSnowClearerIfNeeded(_ piles: [SurfaceKey: SnowPile], visibleTop: CGFloat) {
         let deep = usablePiles(piles, minWidth: 170, headroom: 80, visibleTop: visibleTop)
             // Someone comes once snow is a quarter deep, and at least every minute or so for any snow at all.
@@ -147,7 +149,11 @@ final class WinterVisitors {
         guard let pile = deep else { return }
         let dir: CGFloat = Bool.random() ? 1 : -1
         let wide = pile.width >= 420
-        if wide && (pile.fullness > 0.45 || Double.random(in: 0...1) < 0.6) {
+        // The tractor and the person with a shovel take turns, so both show up often.
+        // The tractor only comes twice in a row if the snow has got really deep.
+        let sendPlough = wide && (!lastClearerWasPlough || pile.fullness > 0.75)
+        lastClearerWasPlough = sendPlough
+        if sendPlough {
             let v = Visitor(kind: .plough, key: pile.key, pile: pile, dir: dir, gait: .walk)
             add(v, size: VisitorArt.ploughSize)
             // A flashing orange beacon on the cab roof.
