@@ -106,7 +106,7 @@ final class WinterScene: SeasonScene {
         let area = size.width * size.height / 1_000_000
         var n = Double(area) * 120 * snowDensity
         if energySaving { n *= 0.5 }
-        return max(15, min(800, Int(n)))
+        return max(15, min(3000, Int(n)))
     }
 
     private func makeFlake(anywhere: Bool) -> Flake {
@@ -149,7 +149,7 @@ final class WinterScene: SeasonScene {
             return
         }
         if flakes.count < target {
-            for _ in 0..<min(4, target - flakes.count) { flakes.append(makeFlake(anywhere: false)) }
+            for _ in 0..<min(12, target - flakes.count) { flakes.append(makeFlake(anywhere: false)) }
         } else if flakes.count > target {
             for _ in 0..<min(6, flakes.count - target) { flakes.removeLast().node.removeFromParent() }
         }
