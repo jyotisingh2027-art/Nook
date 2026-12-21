@@ -390,21 +390,21 @@ final class WinterVisitors {
             return e
         }
         // The fountain: a tight, fast stream that shoots high, arcs over and rains down behind.
-        let stream = emitter(size: 3.2, life: 2.1, alpha: 1, alphaSpeed: -0.35, grow: 0.5)
-        stream.particleSpeed = 300 * k
-        stream.particleSpeedRange = 25 * k
+        let stream = emitter(size: 3.2, life: 1.5, alpha: 1, alphaSpeed: -0.5, grow: 0.7)
+        stream.particleSpeed = 212 * k
+        stream.particleSpeedRange = 18 * k
         stream.emissionAngleRange = 0.07
         stream.yAcceleration = -260 * k
         // Fine spray fanning out around the stream as it breaks up.
-        let fan = emitter(size: 2.2, life: 1.8, alpha: 0.85, alphaSpeed: -0.45, grow: 0.3)
-        fan.particleSpeed = 270 * k
-        fan.particleSpeedRange = 90 * k
+        let fan = emitter(size: 2.2, life: 1.3, alpha: 0.85, alphaSpeed: -0.63, grow: 0.4)
+        fan.particleSpeed = 190 * k
+        fan.particleSpeedRange = 64 * k
         fan.emissionAngleRange = 0.32
         fan.yAcceleration = -260 * k
         // A soft haze of powder that hangs where the spray falls.
-        let haze = emitter(size: 10, life: 2.4, alpha: 0.16, alphaSpeed: -0.06, grow: 2.2)
-        haze.particleSpeed = 230 * k
-        haze.particleSpeedRange = 60 * k
+        let haze = emitter(size: 10, life: 1.7, alpha: 0.16, alphaSpeed: -0.085, grow: 3.1)
+        haze.particleSpeed = 163 * k
+        haze.particleSpeedRange = 42 * k
         haze.emissionAngleRange = 0.2
         haze.yAcceleration = -150 * k
         v.spray = [stream, fan, haze]
