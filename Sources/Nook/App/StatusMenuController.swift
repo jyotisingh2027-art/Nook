@@ -266,6 +266,14 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         visitors.state = settings.visitorsOn ? .on : .off
         winter.addItem(visitors)
 
+        // All January: watch the New Year fireworks again.
+        if NewYearCelebration.shared.isNewYearSeason {
+            let fireworks = NSMenuItem(title: "Replay New Year Fireworks", action: #selector(replayFireworks), keyEquivalent: "")
+            fireworks.target = self
+            fireworks.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)
+            winter.addItem(fireworks)
+        }
+
 
         // The seasons. Winter (the season that's on) shows its options right underneath, so
         // Play Game, Wallpaper, Decorations and the rest open to the left of the menu; the
@@ -399,6 +407,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         Settings.shared.visitorsOn.toggle()
         Analytics.shared.send("Setting.visitors", ["on": Settings.shared.visitorsOn ? "true" : "false"])
     }
+
+    @objc private func replayFireworks() { NewYearCelebration.shared.play(trigger: "menu") }
 
     @objc private func toggleAnalytics() { Analytics.shared.isEnabled.toggle() }
 

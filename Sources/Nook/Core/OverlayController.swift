@@ -42,6 +42,7 @@ final class OverlayController: WindowTrackerObserver {
         buildOverlays()
         observe()
         applySettings()
+        NewYearCelebration.shared.show = { [weak self] year in self?.celebrateNewYear(year) }
         watchMouse()
     }
 
@@ -436,6 +437,12 @@ final class OverlayController: WindowTrackerObserver {
             result.append(CGRect(x: minX, y: r.maxY, width: maxX - minX, height: 0))
         }
         return result
+    }
+
+    /// Fireworks on every screen, with the greeting on the one with the menu bar.
+    func celebrateNewYear(_ year: Int) {
+        let main = overlays.first { $0.screen == NSScreen.screens.first } ?? overlays.first
+        for o in overlays { o.scene.playNewYearFireworks(year: year, showGreeting: o.scene === main?.scene) }
     }
 }
 

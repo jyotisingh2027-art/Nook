@@ -46,3 +46,9 @@ Nook sends anonymous usage counts to [TelemetryDeck](https://telemetrydeck.com),
 Each Mac gets a random ID the first time Nook runs, hashed before it's sent. Nook never sends names, emails, file names, your own photos, screen contents or anything you type.
 
 To turn it off, untick **Share Anonymous Usage Stats** in the Nook menu.
+
+## New Year fireworks
+
+All of January, the first time you're at your Mac with Nook running (you unlock or wake it, open Nook, or are using it at midnight on New Year's Eve), fireworks fill the desktop for about 15 seconds with "Happy New Year". It plays once per Mac per year, never while the screen is locked or a game is on. People who download Nook in January see it on their first day. Watch it again with **Replay New Year Fireworks** in the menu.
+
+To try it before January: `defaults write app.nook.Nook newYearTest -bool YES`, then quit and reopen Nook. To see it again: `defaults delete app.nook.Nook newYearShownFor`. To stop testing: `defaults delete app.nook.Nook newYearTest`.

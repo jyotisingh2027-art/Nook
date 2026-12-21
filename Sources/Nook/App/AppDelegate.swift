@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WallpaperManager.shared.start()
         overlay = OverlayController(season: WinterSeason())
         overlay.start()
+        NewYearCelebration.shared.start()
         statusMenu = StatusMenuController(overlay: overlay)
         watchDeleteKey()
     }
