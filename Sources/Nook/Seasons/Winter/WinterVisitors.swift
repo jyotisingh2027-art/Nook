@@ -66,6 +66,7 @@ final class WinterVisitors {
                     shovellerRestUntil = clock + (demo ? 3 : Double.random(in: 4...9))
                     lastWorkerAt = clock
                 }
+                stopSpray(v)
                 v.node.removeFromParent()
                 visitors.remove(at: i)
             }
@@ -354,44 +355,89 @@ final class WinterVisitors {
         v.u += v.dir * (pushing ? 62 : 85) * dt
         v.setTexture(VisitorArt.plough(Int(v.workT / 0.09), snowy: pushing))
 
-        guard !v.leaving else { return }
+        guard !v.leaving else { stopSpray(v); return }
 
         // Clear the strip in front of the blade, leaving a thin dusting.
         let a = min(bladeU, bladeU + v.dir * 14), b = max(bladeU, bladeU + v.dir * 14)
         let lo = max(0, Int(a / SnowPile.columnWidth)), hi = min(pile.heights.count, Int(b / SnowPile.columnWidth) + 1)
         if lo < hi { v.cleared += pile.scoop(columns: lo..<hi, keep: pile.maxHeight * 0.08) }
 
-        // Like a real snow blower, the snow it scoops up shoots out of the chute on top in an arc
-        // backwards. It's just for show: this spray never lands or piles up anywhere.
-        v.puffTimer -= dt
-        if v.puffTimer <= 0, pushing || v.cleared > 0.3 {
-            v.puffTimer = 0.035
-            let chute = CGPoint(x: v.pos.x + v.dir * VisitorArt.ploughExhaust.x, y: v.pos.y + VisitorArt.ploughExhaust.y)
-            for _ in 0..<(pushing ? 3 : 2) { sprayFlake(from: chute, dir: v.dir) }
-            v.cleared = 0
-        }
+        // Like a real snow blower, the snow it scoops up shoots out of the chute on top: a dense jet
+        // that fans out into a misty plume behind it and drifts away. Just for show: it never lands.
+        updateSpray(v, on: pushing || v.cleared > 0.3, heavy: pushing)
+        v.cleared = 0
     }
 
-    /// One flake of the blower's spray: up and backwards in an arc, then falling and fading away.
-    private func sprayFlake(from p: CGPoint, dir: CGFloat) {
-        let flake = SKSpriteNode(texture: SnowTextures.shared.dot)
-        flake.color = ModeEffects.snowColours.randomElement()!
-        flake.colorBlendFactor = 1
-        let d = CGFloat.random(in: 3...7)
-        flake.size = CGSize(width: d, height: d)
-        flake.position = CGPoint(x: p.x + CGFloat.random(in: -2...2), y: p.y)
-        flake.zPosition = 19
-        layer.addChild(flake)
-        let back = -dir * CGFloat.random(in: 50...120)
-        let up = SKAction.moveBy(x: back * 0.55, y: CGFloat.random(in: 45...85), duration: 0.35)
-        up.timingMode = .easeOut
-        let down = SKAction.moveBy(x: back * 0.45, y: -CGFloat.random(in: 70...120), duration: 0.5)
-        down.timingMode = .easeIn
-        flake.run(.sequence([
-            .group([.sequence([up, down]), .sequence([.wait(forDuration: 0.45), .fadeOut(withDuration: 0.4)])]),
-            .removeFromParent()
-        ]))
+    private func makeSpray(_ v: Visitor) {
+        let k = VisitorArt.displayScale
+        // The jet: lots of small, bright flakes in a tight stream that spread and soften as they fly.
+        let jet = SKEmitterNode()
+        jet.particleTexture = SnowTextures.shared.dot
+        jet.particleLifetime = 1.2
+        jet.particleLifetimeRange = 0.5
+        jet.particleSpeed = 185 * k
+        jet.particleSpeedRange = 45 * k
+        jet.emissionAngleRange = 0.2
+        jet.yAcceleration = -200 * k
+        jet.particleSize = CGSize(width: 3 * k, height: 3 * k)
+        jet.particleScaleRange = 0.6
+        jet.particleScaleSpeed = 1.8
+        jet.particleAlpha = 0.95
+        jet.particleAlphaRange = 0.1
+        jet.particleAlphaSpeed = -0.8
+        jet.particleColor = NSColor(red: 0.96, green: 0.98, blue: 1, alpha: 1)
+        jet.particleColorBlendFactor = 1
+        jet.particlePositionRange = CGVector(dx: 3 * k, dy: 2 * k)
+        // The plume: big soft puffs of powder that billow out and hang in the air.
+        let mist = SKEmitterNode()
+        mist.particleTexture = SnowTextures.shared.dot
+        mist.particleLifetime = 1.9
+        mist.particleLifetimeRange = 0.6
+        mist.particleSpeed = 150 * k
+        mist.particleSpeedRange = 50 * k
+        mist.emissionAngleRange = 0.38
+        mist.yAcceleration = -80 * k
+        mist.particleSize = CGSize(width: 9 * k, height: 9 * k)
+        mist.particleScaleRange = 0.5
+        mist.particleScaleSpeed = 3.2
+        mist.particleAlpha = 0.32
+        mist.particleAlphaRange = 0.1
+        mist.particleAlphaSpeed = -0.17
+        mist.particleColor = .white
+        mist.particleColorBlendFactor = 1
+        for e in [mist, jet] {
+            e.particleBirthRate = 0
+            e.targetNode = layer          // the spray stays in the air as the tractor drives on
+            e.zPosition = 19
+            layer.addChild(e)
+        }
+        v.spray = [jet, mist]
     }
+
+    private func updateSpray(_ v: Visitor, on: Bool, heavy: Bool) {
+        if v.spray.isEmpty { makeSpray(v) }
+        let k = VisitorArt.displayScale
+        let chute = CGPoint(x: v.pos.x + v.dir * VisitorArt.ploughExhaust.x, y: v.pos.y + VisitorArt.ploughExhaust.y)
+        // Up and backwards: about 60 degrees above the ground, away from where it's driving.
+        let angle: CGFloat = v.dir > 0 ? .pi - 1.0 : 1.0
+        for e in v.spray {
+            e.position = chute
+            e.emissionAngle = angle
+            e.xAcceleration = -v.dir * 14 * k
+        }
+        v.spray[0].particleBirthRate = on ? (heavy ? 280 : 120) : 0
+        v.spray[1].particleBirthRate = on ? (heavy ? 48 : 20) : 0
+    }
+
+    /// Lets the last of the spray drift away before the emitters go.
+    private func stopSpray(_ v: Visitor) {
+        for e in v.spray {
+            e.particleBirthRate = 0
+            e.run(.sequence([.wait(forDuration: 3), .removeFromParent()]))
+        }
+        v.spray = []
+    }
+
 
     private func snowDepth(_ pile: SnowPile, fromU u: CGFloat, length: CGFloat, dir: CGFloat) -> CGFloat {
         let a = min(u, u + dir * length), b = max(u, u + dir * length)
@@ -428,6 +474,7 @@ private final class Visitor {
     let dir: CGFloat
     let gait: Gait
     let node = SKSpriteNode()
+    var spray: [SKEmitterNode] = []
 
     /// Distance from the pile's left end, so they ride along when a window moves slowly.
     var u: CGFloat
