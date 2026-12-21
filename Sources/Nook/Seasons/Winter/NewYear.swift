@@ -1,5 +1,6 @@
 import AppKit
 import SpriteKit
+import CoreImage
 
 /// Happy New Year: a fireworks show over the desktop, once per Mac each January.
 ///
@@ -105,31 +106,139 @@ extension SeasonScene {
     }
 
     private func addGreeting(year: Int, to root: SKNode) {
-        let group = SKNode()
-        group.position = CGPoint(x: size.width / 2, y: size.height * 0.56)
-        group.alpha = 0
-        group.setScale(0.85)
-        root.addChild(group)
+        let w = size.width, h = size.height
+        let centre = CGPoint(x: w / 2, y: h * 0.6)
 
-        let big = min(120, size.width * 0.075)
-        func label(_ text: String, _ fontSize: CGFloat, _ colour: NSColor, y: CGFloat) {
-            for (offset, c) in [(CGPoint(x: 0, y: -4), NSColor.black.withAlphaComponent(0.45)), (.zero, colour)] {
-                let l = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-                l.text = text
-                l.fontSize = fontSize
-                l.fontColor = c
-                l.verticalAlignmentMode = .center
-                l.position = CGPoint(x: offset.x, y: y + offset.y)
-                group.addChild(l)
+        // "Happy New Year" in a flowing hand, frosty white with an icy glow.
+        let fontSize = min(110, w * 0.07)
+        let words = SKNode()
+        words.position = centre
+        words.alpha = 0
+        root.addChild(words)
+        let glow = SKEffectNode()
+        glow.filter = CIFilter(name: "CIGaussianBlur", parameters: ["inputRadius": 14])
+        glow.shouldRasterize = true
+        glow.blendMode = .add
+        let frost = NSColor(red: 0.62, green: 0.85, blue: 1, alpha: 1)
+        glow.addChild(scriptLabel(fontSize, frost))
+        words.addChild(glow)
+        words.addChild(scriptLabel(fontSize, NSColor(red: 0.97, green: 0.99, blue: 1, alpha: 1)))
+        let rise = SKAction.group([.fadeIn(withDuration: 1.4), .moveBy(x: 0, y: 14, duration: 1.4)])
+        rise.timingMode = .easeOut
+        words.run(.sequence([.wait(forDuration: 1.6), rise, .wait(forDuration: 9),
+                             .fadeOut(withDuration: 2)]))
+        // Little frost sparkles that wink around the words.
+        let twinkle = SKAction.run { [weak self, weak words] in
+            guard let self, let words else { return }
+            let star = self.glowDot(.white, size: CGFloat.random(in: 5...10))
+            star.position = CGPoint(x: CGFloat.random(in: -fontSize * 3.5...fontSize * 3.5),
+                                    y: CGFloat.random(in: -fontSize * 0.5...fontSize * 0.7))
+            star.alpha = 0
+            words.addChild(star)
+            star.run(.sequence([.fadeIn(withDuration: 0.25), .fadeOut(withDuration: 0.5), .removeFromParent()]))
+        }
+        words.run(.sequence([.wait(forDuration: 2.5), .repeat(.sequence([twinkle, .wait(forDuration: 0.12)]), count: 80)]))
+
+        // The finale: one big shell climbs to the middle and bursts into the year, written in gold sparks.
+        let below = CGPoint(x: w / 2, y: h * 0.33)
+        root.run(.sequence([.wait(forDuration: 3.4), .run { [weak self, weak root] in
+            guard let self, let root else { return }
+            self.launchYear(year, to: below, height: fontSize * 1.9, in: root)
+        }]))
+    }
+
+    private func scriptLabel(_ fontSize: CGFloat, _ colour: NSColor) -> SKLabelNode {
+        let l = SKLabelNode(fontNamed: "SnellRoundhand-Black")
+        l.text = "Happy New Year"
+        l.fontSize = fontSize
+        l.fontColor = colour
+        l.verticalAlignmentMode = .center
+        return l
+    }
+
+    /// Points that trace the year's digits, centred on zero, a few pixels apart.
+    private func yearPoints(_ year: Int, height: CGFloat) -> [CGPoint] {
+        let text = "\(year)" as NSString
+        let font = NSFont(name: "AvenirNext-Heavy", size: height) ?? .boldSystemFont(ofSize: height)
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white]
+        let box = text.size(withAttributes: attrs)
+        let pw = Int(ceil(box.width)), ph = Int(ceil(box.height))
+        guard pw > 0, ph > 0,
+              let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pw, pixelsHigh: ph, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return [] }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        text.draw(at: .zero, withAttributes: attrs)
+        NSGraphicsContext.restoreGraphicsState()
+
+        var points: [CGPoint] = []
+        let step = max(6, Int(height / 22))
+        for y in stride(from: 0, to: ph, by: step) {
+            for x in stride(from: 0, to: pw, by: step) {
+                if let c = rep.colorAt(x: x, y: y), c.alphaComponent > 0.5 {
+                    // Bitmap rows run top to bottom; the scene's y runs up.
+                    points.append(CGPoint(x: CGFloat(x) - box.width / 2 + CGFloat.random(in: -1...1),
+                                          y: box.height / 2 - CGFloat(y) + CGFloat.random(in: -1...1)))
+                }
             }
         }
-        label("Happy New Year", big, .white, y: big * 0.55)
-        label("\(year)", big * 1.25, NSColor(red: 1, green: 0.82, blue: 0.3, alpha: 1), y: -big * 0.75)
+        return points
+    }
 
-        let pop = SKAction.group([.fadeIn(withDuration: 0.8), .scale(to: 1, duration: 0.8)])
-        pop.timingMode = .easeOut
-        group.run(.sequence([.wait(forDuration: 2.2), pop, .wait(forDuration: 8.5),
-                             .group([.fadeOut(withDuration: 1.8), .scale(to: 1.06, duration: 1.8)])]))
+    private func launchYear(_ year: Int, to target: CGPoint, height: CGFloat, in root: SKNode) {
+        let points = yearPoints(year, height: height)
+        let start = CGPoint(x: target.x, y: -10)
+        let shell = glowDot(NSColor(red: 1, green: 0.85, blue: 0.5, alpha: 1), size: 8)
+        shell.position = start
+        let tail = trail(SeasonScene.gold, length: 0.6, size: 4.5, in: root)
+        tail.particleBirthRate = 140
+        tail.particleSpeed = 25
+        tail.emissionAngle = -.pi / 2
+        tail.emissionAngleRange = 0.4
+        shell.addChild(tail)
+        root.addChild(shell)
+        let climb = SKAction.move(to: target, duration: 1.1)
+        climb.timingMode = .easeOut
+        shell.run(.sequence([climb, .run { [weak self, weak root] in
+            guard let self, let root else { return }
+            self.burstIntoYear(points, at: target, in: root)
+        }, .run { tail.particleBirthRate = 0 }, .fadeOut(withDuration: 0.05), .wait(forDuration: 0.7), .removeFromParent()]))
+    }
+
+    private func burstIntoYear(_ points: [CGPoint], at c: CGPoint, in root: SKNode) {
+        let sky = SKSpriteNode(color: SeasonScene.gold, size: size)
+        sky.anchorPoint = .zero
+        sky.blendMode = .add
+        sky.alpha = 0.14
+        root.addChild(sky)
+        sky.run(.sequence([.fadeOut(withDuration: 0.6), .removeFromParent()]))
+        let core = glowDot(.white, size: 220)
+        core.position = c
+        root.addChild(core)
+        core.run(.sequence([.group([.fadeOut(withDuration: 0.3), .scale(to: 1.6, duration: 0.3)]), .removeFromParent()]))
+
+        let warm = [SeasonScene.gold, NSColor(red: 1, green: 0.9, blue: 0.6, alpha: 1), NSColor(red: 1, green: 0.62, blue: 0.2, alpha: 1)]
+        for pt in points {
+            let spark = glowDot(.white, size: CGFloat.random(in: 6...9))
+            spark.position = c
+            root.addChild(spark)
+            let colour = warm.randomElement()!
+            // Out to its place in the digits, a short glittering hold, then it falls away like a willow.
+            let fly = SKAction.move(to: CGPoint(x: c.x + pt.x, y: c.y + pt.y), duration: TimeInterval.random(in: 0.7...0.95))
+            fly.timingMode = .easeOut
+            let shimmer = SKAction.repeat(.sequence([.fadeAlpha(to: CGFloat.random(in: 0.45...0.8), duration: 0.12),
+                                                     .fadeAlpha(to: 1, duration: 0.12)]), count: 16)
+            let fall = SKAction.moveBy(x: CGFloat.random(in: -14...14), y: -CGFloat.random(in: 140...240), duration: 2.4)
+            fall.timingMode = .easeIn
+            spark.run(.sequence([
+                fly,
+                .run { spark.color = colour },
+                .group([shimmer, .wait(forDuration: 3.8)]),
+                .group([fall, .fadeOut(withDuration: 2.4), .scale(to: 0.4, duration: 2.4)]),
+                .removeFromParent()
+            ]))
+        }
     }
 
     private static let fireworkColours: [NSColor] = [
