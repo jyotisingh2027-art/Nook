@@ -212,9 +212,11 @@ private final class OptionsContent: NSView {
         let tile = p.flatMap { pt in tiles.firstIndex { $0.rect.contains(pt) } }
         let overAdd = p.map { addButton.contains($0) } ?? false
         if tile != hovered || overAdd != addHovered {
+            let tileChanged = tile != hovered
             hovered = tile
             addHovered = overAdd
             needsDisplay = true
+            if tileChanged { updateDesktopPreview() }
         }
     }
 
@@ -225,11 +227,30 @@ private final class OptionsContent: NSView {
     override func mouseUp(with event: NSEvent) {
         let p = location(event)
         if addButton.contains(p) {
-            onAdd?(draft)
+            // Add it exactly where the preview is showing.
+            let d = DecorationStore.shared.preview ?? draft
+            DecorationStore.shared.clearPreview()
+            onAdd?(d)
             return
         }
         guard let i = tiles.firstIndex(where: { $0.rect.contains(p) }) else { return }
         tiles[i].apply(&draft)
         needsDisplay = true      // the menu stays open so you can keep choosing
+        updateDesktopPreview()
+    }
+
+    // MARK: Live preview on the desktop
+
+    /// As soon as the options appear, the decoration appears on the desktop too.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { updateDesktopPreview() }
+    }
+
+    /// The desktop shows the choice under the mouse while hovering, and the chosen options otherwise.
+    private func updateDesktopPreview() {
+        var shown = draft
+        if let i = hovered { tiles[i].apply(&shown) }
+        DecorationStore.shared.showPreview(shown)
     }
 }

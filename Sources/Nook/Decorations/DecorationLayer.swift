@@ -20,9 +20,11 @@ final class DecorationLayer: SKNode {
     func sync() {
         let store = DecorationStore.shared
         isHidden = store.isHidden
-        let showSelection = DecorationEditorController.shared.isVisible
         var seen = Set<UUID>()
-        for (i, d) in store.items.enumerated() {
+        // The decoration being designed in the menu is shown on top of the others.
+        var all = store.items
+        if let p = store.preview { all.append(p) }
+        for (i, d) in all.enumerated() {
             seen.insert(d.id)
             let node: DecorationSprite
             if let n = nodes[d.id] { node = n } else {
@@ -37,7 +39,8 @@ final class DecorationLayer: SKNode {
                 }
             }
             node.zPosition = DecorationLayer.baseZ + CGFloat(i) * 0.01
-            node.update(d, origin: origin, selected: showSelection && store.selectedID == d.id)
+            // The decoration you clicked is outlined, so you can see what Delete will remove.
+            node.update(d, origin: origin, selected: store.selectedID == d.id && d.id != store.preview?.id)
         }
         hasSynced = true
         for (id, node) in nodes where !seen.contains(id) {
@@ -188,10 +191,10 @@ final class DecorationSprite: SKNode {
         guard key != outlineKey || outline == nil else { return }
         outline?.removeFromParent()
         let o = make()
-        o.strokeColor = NSColor.controlAccentColor
-        o.lineWidth = 2.5
-        o.glowWidth = 3
-        o.fillColor = .clear
+        o.strokeColor = NSColor(red: 0.2, green: 0.55, blue: 1, alpha: 1)
+        o.lineWidth = 3
+        o.glowWidth = 0
+        o.fillColor = NSColor(red: 0.2, green: 0.55, blue: 1, alpha: 0.1)
         o.zPosition = 0.5
         addChild(o)
         outline = o

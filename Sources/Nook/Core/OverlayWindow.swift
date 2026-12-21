@@ -26,6 +26,15 @@ final class OverlayWindow: NSPanel {
     var acceptsKeys = false
 
     override var canBecomeKey: Bool { acceptsKeys }
+
+    /// Clicking anywhere else lets go of the selected decoration, so its outline disappears.
+    override func resignKey() {
+        super.resignKey()
+        if acceptsKeys {
+            acceptsKeys = false
+            DecorationStore.shared.selectedID = nil
+        }
+    }
     override var canBecomeMain: Bool { false }
 
     /// Keys other than Delete and Esc (handled by the app) are ignored quietly, without a beep.

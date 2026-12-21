@@ -298,7 +298,7 @@ final class OverlayController: WindowTrackerObserver {
 
     private var hasVisibleDecorations: Bool {
         let store = DecorationStore.shared
-        return !store.isHidden && !store.items.isEmpty
+        return !store.isHidden && (!store.items.isEmpty || store.preview != nil)
     }
 
     private func decorationsChanged() {

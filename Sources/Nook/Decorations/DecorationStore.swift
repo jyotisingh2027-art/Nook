@@ -8,6 +8,9 @@ final class DecorationStore: ObservableObject {
     @Published private(set) var items: [PlacedDecoration] = []   // back-to-front
     @Published var selectedID: UUID? { didSet { if oldValue != selectedID { notify() } } }
     @Published private(set) var unlocked: Set<String> = []
+    /// A decoration shown on the desktop while you choose its options in the menu: it changes as
+    /// you hover and click, and goes away unless you press Add to Desktop. Never saved.
+    @Published private(set) var preview: PlacedDecoration?
     @Published var isHidden: Bool = UserDefaults.standard.bool(forKey: "decorationsHidden") {
         didSet { UserDefaults.standard.set(isHidden, forKey: "decorationsHidden"); notify() }
     }
@@ -21,6 +24,38 @@ final class DecorationStore: ObservableObject {
     private init() {
         unlocked = Set(UserDefaults.standard.stringArray(forKey: "unlockedDecorations") ?? [])
         load()
+        // When the Nook menu closes, any preview that wasn't added goes away.
+        NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.clearPreview()
+        }
+    }
+
+    /// Shows (or updates) the preview with these options. It keeps its place on the desktop
+    /// while you try options; a new kind of decoration starts at the side of the screen.
+    func showPreview(_ draft: PlacedDecoration) {
+        var d = draft
+        if let p = preview, p.kind == draft.kind {
+            d.id = p.id; d.x = p.x; d.y = p.y; d.x2 = p.x2; d.y2 = p.y2
+            if draft.bends == nil, p.bends != nil, draft.sag == p.sag { d.bends = p.bends }
+        } else {
+            let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+            d.x = vf.maxX - 240; d.y = vf.minY + 12
+            if draft.kind == .lights {
+                d.x = vf.maxX - 620; d.y = vf.maxY - 150
+                d.x2 = vf.maxX - 160; d.y2 = vf.maxY - 150
+            } else if ([.wreath, .bells, .star, .ornament, .mistletoe] as [DecorationKind]).contains(draft.kind) {
+                d.y = vf.midY + 120
+            }
+        }
+        guard d != preview else { return }
+        preview = d
+        notify()
+    }
+
+    func clearPreview() {
+        guard preview != nil else { return }
+        preview = nil
+        notify()
     }
 
     var selected: PlacedDecoration? { items.first { $0.id == selectedID } }
@@ -42,6 +77,9 @@ final class DecorationStore: ObservableObject {
         var d = add(draft.kind, select: false)
         d.options = draft.options
         d.sag = draft.sag
+        if draft.x != 0 || draft.y != 0 {   // it was previewed: keep it right where you saw it
+            d.x = draft.x; d.y = draft.y; d.x2 = draft.x2; d.y2 = draft.y2; d.bends = draft.bends
+        }
         update(d)
         selectedID = d.id
         Analytics.shared.send("Decoration.added", ["kind": d.kind.rawValue])
