@@ -64,8 +64,8 @@ tell application "Finder"
         set icon size of opts to 128
         set text size of opts to 14
         set background picture of opts to file ".background:background.tiff"
-        set position of item "Nook.app" of container window to {165, 190}
-        set position of item "Applications" of container window to {495, 190}
+        set position of item "Nook.app" of container window to {165, 200}
+        set position of item "Applications" of container window to {495, 200}
         update without registering applications
         delay 2
         close
