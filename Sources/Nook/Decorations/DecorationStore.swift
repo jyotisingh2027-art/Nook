@@ -44,6 +44,8 @@ final class DecorationStore: ObservableObject {
         d.sag = draft.sag
         update(d)
         selectedID = d.id
+        Analytics.shared.send("Decoration.added", ["kind": d.kind.rawValue])
+        Analytics.shared.reachedAha(via: "decoration")
         return d
     }
 
@@ -78,6 +80,7 @@ final class DecorationStore: ObservableObject {
     }
 
     func remove(_ id: UUID) {
+        if let d = items.first(where: { $0.id == id }) { Analytics.shared.send("Decoration.removed", ["kind": d.kind.rawValue]) }
         items.removeAll { $0.id == id }
         if selectedID == id { selectedID = nil }
         changed()

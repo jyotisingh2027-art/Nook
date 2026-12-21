@@ -715,6 +715,8 @@ final class SkiRunScene: SKScene {
         state = .over
         yetiWarning.isHidden = true
         let newBest = SkiStats.shared.record(score: score, metres: Int(metres))
+        Analytics.shared.send("Game.ended", ["game": "skiRun", "score": "\(score)", "metres": "\(Int(metres))",
+                                             "newBest": newBest ? "true" : "false"])
         showGameOver(newBest: newBest)
     }
 

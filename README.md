@@ -38,3 +38,11 @@ This builds `build/Nook.app` and opens it. Nook lives in the menu bar (the eye i
 - `Sources/Nook/Modes`: playful modes (`CatchTheGift/`, `SnowballFight/`, and shared effects in `ModeEffects.swift`)
 - `Sources/Nook/Wallpapers`: the wallpaper library, picker and video wallpapers
 - `Resources/Wallpapers`: the wallpaper images that come with Nook
+
+## Anonymous usage stats
+
+Nook sends anonymous usage counts to [TelemetryDeck](https://telemetrydeck.com), a privacy-first analytics service, so we can see how Nook is used and what to improve: that Nook was opened, still running, or quit; which game was played and its score; which built-in wallpaper was picked; which decorations were added or removed; and changes to snow, fog and visitors. Each count comes with the Nook and macOS versions, the Mac's chip type and language.
+
+Each Mac gets a random ID the first time Nook runs, hashed before it's sent. Nook never sends names, emails, file names, your own photos, screen contents or anything you type.
+
+To turn it off, untick **Share Anonymous Usage Stats** in the Nook menu.

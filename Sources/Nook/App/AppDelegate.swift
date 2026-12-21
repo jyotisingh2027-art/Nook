@@ -4,8 +4,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlay: OverlayController!
     private var statusMenu: StatusMenuController!
 
+    func applicationWillTerminate(_ notification: Notification) {
+        Analytics.shared.stop()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         PowerMonitor.shared.start()
+        Analytics.shared.start()
         WallpaperManager.shared.start()
         overlay = OverlayController(season: WinterSeason())
         overlay.start()

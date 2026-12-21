@@ -50,6 +50,9 @@ final class WallpaperManager {
         video?.stop()
         video = nil
         currentID = w.id
+        // Built-in wallpapers are named; your own photos are only counted, never named.
+        Analytics.shared.send("Wallpaper.applied", ["wallpaper": w.isCustom ? "own" : w.id, "kind": w.kind.rawValue])
+        Analytics.shared.reachedAha(via: "wallpaper")
         recentIDs = [w.id] + recentIDs.filter { $0 != w.id }
         if w.kind == .video { startVideo(w) }
         reapplyIfNeeded(force: true)

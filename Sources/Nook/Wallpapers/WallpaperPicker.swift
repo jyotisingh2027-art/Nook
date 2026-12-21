@@ -51,6 +51,7 @@ final class WallpaperPickerController {
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url,
               let w = WallpaperLibrary.shared.addCustom(from: url) else { return }
+        Analytics.shared.send("Wallpaper.uploaded", ["kind": w.kind.rawValue])
         NotificationCenter.default.post(name: didAddWallpaper, object: w.id)
     }
 }

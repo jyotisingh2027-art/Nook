@@ -301,6 +301,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(pause)
 
         menu.addItem(.separator())
+        let stats = NSMenuItem(title: "Share Anonymous Usage Stats", action: #selector(toggleAnalytics), keyEquivalent: "")
+        stats.target = self
+        stats.state = Analytics.shared.isEnabled ? .on : .off
+        stats.toolTip = "Sends anonymous counts (like \"a game was played\") to help improve Nook. No names, files or screen contents."
+        menu.addItem(stats)
         let quit = NSMenuItem(title: "Quit Nook", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -319,6 +324,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func pickMode(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let mode = AppMode(rawValue: raw) else { return }
         Settings.shared.mode = mode
+        if mode != .cozy {
+            Analytics.shared.send("Game.started", ["game": mode.rawValue])
+            Analytics.shared.reachedAha(via: "game")
+        }
     }
 
     /// The season's own row is a heading; clicking it just closes the menu.
@@ -327,11 +336,13 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func pickFog(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
         Settings.shared.fogAmount = amount
+        Analytics.shared.send("Setting.fog", ["level": amount.rawValue])
     }
 
     @objc private func pickAmount(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let amount = SnowAmount(rawValue: raw) else { return }
         Settings.shared.snowAmount = amount
+        Analytics.shared.send("Setting.snowAmount", ["level": amount.rawValue])
     }
 
     @objc private func toggleDecorations() { DecorationStore.shared.isHidden.toggle() }
@@ -365,7 +376,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         if let summary { GameOverController.shared.show(summary) }
     }
 
-    @objc private func openSkiRun() { SkiRunController.shared.show() }
+    @objc private func openSkiRun() {
+        SkiRunController.shared.show()
+        Analytics.shared.send("Game.started", ["game": "skiRun"])
+        Analytics.shared.reachedAha(via: "game")
+    }
     @objc private func toggleSkiPause() { SkiRunController.shared.togglePause() }
     @objc private func endSkiRun() { SkiRunController.shared.endRun() }
 
@@ -380,7 +395,12 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         DockInfo.askToMeasureExactly()
     }
 
-    @objc private func toggleVisitors() { Settings.shared.visitorsOn.toggle() }
+    @objc private func toggleVisitors() {
+        Settings.shared.visitorsOn.toggle()
+        Analytics.shared.send("Setting.visitors", ["on": Settings.shared.visitorsOn ? "true" : "false"])
+    }
+
+    @objc private func toggleAnalytics() { Analytics.shared.isEnabled.toggle() }
 
     @objc private func togglePause() { Settings.shared.isPaused.toggle() }
 

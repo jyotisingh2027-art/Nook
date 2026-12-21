@@ -130,11 +130,19 @@ final class OverlayController: WindowTrackerObserver {
         nc.addObserver(forName: GiftStats.gameOver, object: nil, queue: .main) { note in
             // Out of lives: stop the game and show the scores.
             Settings.shared.mode = .cozy
-            if let result = note.object as? GiftStats.GameResult { GameOverController.shared.show(result) }
+            if let result = note.object as? GiftStats.GameResult {
+                GameOverController.shared.show(result)
+                Analytics.shared.send("Game.ended", ["game": "catchGift", "score": "\(result.score)",
+                                                     "seconds": "\(result.seconds)", "newBest": result.isNewBest ? "true" : "false"])
+            }
         }
         nc.addObserver(forName: SnowballStats.gameOver, object: nil, queue: .main) { note in
             Settings.shared.mode = .cozy
-            if let result = note.object as? SnowballStats.GameResult { GameOverController.shared.show(result) }
+            if let result = note.object as? SnowballStats.GameResult {
+                GameOverController.shared.show(result)
+                Analytics.shared.send("Game.ended", ["game": "snowballFight", "score": "\(result.score)",
+                                                     "seconds": "\(result.seconds)", "newBest": result.isNewBest ? "true" : "false"])
+            }
         }
         nc.addObserver(forName: PowerMonitor.didChange, object: nil, queue: .main) { [weak self] _ in self?.applyEnergySettings() }
         for name in [DecorationStore.didChange, DecorationEditorController.visibilityChanged] {
