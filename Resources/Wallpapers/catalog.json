@@ -1,11 +1,14 @@
 [
-  {"id": "winter.hearthlight", "title": "Hearthlight", "category": "Night", "file": "hearthlight.jpg"},
-  {"id": "winter.lakeside-dock", "title": "Lakeside Dock", "category": "Night", "file": "lakeside-dock.jpg"},
-  {"id": "winter.stone-bridge", "title": "Stone Bridge", "category": "Night", "file": "stone-bridge.jpg"},
-  {"id": "winter.violet-dusk", "title": "Violet Dusk", "category": "Dusk", "file": "violet-dusk.jpg"},
-  {"id": "winter.balcony-view", "title": "Balcony View", "category": "Dusk", "file": "balcony-view.jpg"},
   {"id": "winter.porch-cocoa", "title": "Porch & Cocoa", "category": "Cozy", "file": "porch-cocoa.jpg"},
   {"id": "winter.fireside", "title": "Fireside", "category": "Cozy", "file": "fireside.jpg"},
+  {"id": "winter.reading-nook", "title": "Reading Nook", "category": "Cozy", "file": "reading-nook.jpg", "aka": "Cosy_Christmas_Reading_Nook_1"},
+  {"id": "winter.trimming-the-tree", "title": "Trimming the Tree", "category": "Cozy", "file": "trimming-the-tree.jpg", "aka": "Cosy_Christmas_Tree_Decorating_Scene"},
+  {"id": "winter.window-seat", "title": "Window Seat", "category": "Cozy", "file": "window-seat.jpg", "aka": "Cozy_Winter_Window_Nook"},
+  {"id": "winter.hearthlight", "title": "Hearthlight", "category": "Night", "file": "hearthlight.jpg"},
+  {"id": "winter.moonlit-cottage", "title": "Moonlit Cottage", "category": "Night", "file": "moonlit-cottage.jpg", "aka": "Moonlit_Snowy_Cottage_Retreat"},
+  {"id": "winter.balcony-view", "title": "Balcony View", "category": "Dusk", "file": "balcony-view.jpg"},
+  {"id": "winter.lakeside-cafe", "title": "Lakeside Café", "category": "Dusk", "file": "lakeside-cafe.jpg", "aka": "Snowy_Lakeside_Caf__at_Dusk"},
+  {"id": "winter.twilight-wonderland", "title": "Twilight Wonderland", "category": "Dusk", "file": "twilight-wonderland.jpg", "aka": "Twilight_Winter_Wonderland"},
   {"id": "winter.lamplit-lane", "title": "Lamplit Lane", "category": "Village", "file": "lamplit-lane.jpg"},
-  {"id": "winter.village-evening", "title": "Village Evening", "category": "Village", "file": "village-evening.jpg"}
+  {"id": "winter.townhouse-night", "title": "Townhouse Night", "category": "Village", "file": "townhouse-night.jpg", "aka": "Snowy_Townhouse_Christmas_Night"}
 ]

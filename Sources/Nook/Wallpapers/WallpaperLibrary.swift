@@ -10,6 +10,7 @@ struct Wallpaper: Identifiable, Hashable {
     let url: URL
     let kind: Kind
     let isCustom: Bool
+    var aka: String? = nil
 }
 
 /// Knows which wallpapers exist: the ones that ship with Nook, plus the user's own photos/videos.
@@ -23,6 +24,24 @@ final class WallpaperLibrary {
 
     private(set) var builtIn: [Wallpaper] = []
     private(set) var custom: [Wallpaper] = []
+    /// The original file names of built-in wallpapers (the "aka" in catalog.json), so a copy of
+    /// one you uploaded yourself isn't listed a second time under "Your own".
+    private var builtInNames: Set<String> = []
+
+    /// "Cozy_Winter_Window_Nook 2.png" and "cozy winter window nook.jpg" both become "cozywinterwindownook".
+    static func matchName(_ fileName: String) -> String {
+        let stem = (fileName as NSString).deletingPathExtension.lowercased()
+        var key = String(stem.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
+        while let last = key.last, last.isNumber { key.removeLast() }
+        return key
+    }
+
+    /// The built-in wallpaper this file is a copy of, if any.
+    func builtInMatching(fileName: String) -> Wallpaper? {
+        let key = WallpaperLibrary.matchName(fileName)
+        guard builtInNames.contains(key) else { return nil }
+        return builtIn.first { WallpaperLibrary.matchName($0.aka ?? "") == key }
+    }
 
     var all: [Wallpaper] { builtIn + custom }
     var categories: [String] {
@@ -52,6 +71,7 @@ final class WallpaperLibrary {
 
     func reload() {
         builtIn = loadBuiltIn()
+        builtInNames = Set(builtIn.compactMap { $0.aka }.map(WallpaperLibrary.matchName))
         custom = loadCustom()
         NotificationCenter.default.post(name: WallpaperLibrary.didChange, object: self)
     }
@@ -66,13 +86,15 @@ final class WallpaperLibrary {
             let url = folder.appendingPathComponent(file)
             guard FileManager.default.fileExists(atPath: url.path) else { return nil }
             return Wallpaper(id: id, title: e["title"] ?? id, category: e["category"] ?? "Winter", url: url,
-                             kind: Wallpaper.Kind(rawValue: e["kind"] ?? "") ?? .image, isCustom: false)
+                             kind: Wallpaper.Kind(rawValue: e["kind"] ?? "") ?? .image, isCustom: false, aka: e["aka"])
         }
     }
 
     private func loadCustom() -> [Wallpaper] {
         let files = (try? FileManager.default.contentsOfDirectory(at: customFolder, includingPropertiesForKeys: [.creationDateKey])) ?? []
         return files.sorted { $0.lastPathComponent < $1.lastPathComponent }.compactMap { url in
+            // Already built in: show it only once.
+            if builtInNames.contains(WallpaperLibrary.matchName(url.lastPathComponent)) { return nil }
             guard let type = UTType(filenameExtension: url.pathExtension) else { return nil }
             let kind: Wallpaper.Kind
             if type.conforms(to: .movie) { kind = .video } else if type.conforms(to: .image) { kind = .image } else { return nil }
@@ -84,6 +106,8 @@ final class WallpaperLibrary {
 
     /// Copies a photo or video into Nook's own folder so it keeps working even if the original moves.
     func addCustom(from source: URL) -> Wallpaper? {
+        // Uploading one that's already built in just picks the built-in one, with no second copy.
+        if let same = builtInMatching(fileName: source.lastPathComponent) { return same }
         var dest = customFolder.appendingPathComponent(source.lastPathComponent)
         var n = 2
         while FileManager.default.fileExists(atPath: dest.path) {
