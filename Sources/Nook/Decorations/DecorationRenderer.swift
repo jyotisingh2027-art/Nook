@@ -421,7 +421,8 @@ private struct Art {
                     let fy = 0.22 + 0.12 * (1 - fx * fx)
                     let p = inside(t, fy, fx)
                     let c = rgb(colors[k % colors.count])
-                    ctx.setFillColor(c); ctx.fillEllipse(in: CGRect(x: p.x - 2, y: p.y - 2, width: 4, height: 4))
+                    ball(p, 2.6, light: c, dark: darken(c))
+                    ctx.setFillColor(CGColor(gray: 1, alpha: 0.8)); ctx.fillEllipse(in: CGRect(x: p.x - 1.2, y: p.y + 0.2, width: 1.1, height: 1.1))
                     lights.append(DecoLight(p: p, color: c, radius: W * 0.06))
                     k += 1
                 }
@@ -717,7 +718,7 @@ private struct Art {
     mutating func star(_ d: PlacedDecoration) {
         let c = CGPoint(x: W / 2, y: H / 2)
         coloredStar(c, W * 0.4, d.option("color"))
-        lights.append(DecoLight(p: c, color: Art.shade(d.option("color"))[1], radius: W * 0.55))
+        lights.append(DecoLight(p: c, color: Art.shade(d.option("color"))[1], radius: W * 0.34))
     }
 
     func giftBox(_ d: PlacedDecoration) {
@@ -809,7 +810,7 @@ private struct Art {
         fill(CGPath(rect: CGRect(x: glass.midX - W * 0.07, y: glass.minY, width: W * 0.14, height: glass.height * 0.4), transform: nil), rgb(0xfff8e8))
         flame(CGPoint(x: glass.midX, y: glass.minY + glass.height * 0.42), W * 0.06)
         flames.append(CGPoint(x: glass.midX, y: glass.minY + glass.height * 0.5))
-        lights.append(DecoLight(p: CGPoint(x: glass.midX, y: glass.midY), color: rgb(0xffb347), radius: W * 0.9))
+        lights.append(DecoLight(p: CGPoint(x: glass.midX, y: glass.midY), color: rgb(0xffb347), radius: W * 0.5))
         for x in [glass.minX, glass.midX, glass.maxX] { line(CGPoint(x: x, y: glass.minY), CGPoint(x: x, y: glass.maxY), frame, 2.4) }
         fill(CGPath(rect: CGRect(x: W * 0.12, y: 0, width: W * 0.76, height: H * 0.14), transform: nil), frame)
         let cap = CGMutablePath()

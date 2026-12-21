@@ -127,17 +127,21 @@ final class DecorationSprite: SKNode {
             let seg = hypot(b.x - a.x, b.y - a.y)
             while next <= lengthSoFar + seg {
                 let t = (next - lengthSoFar) / max(seg, 0.001)
-                let p = CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - 4)
+                let p = CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + 1)
                 let c = colors[index % colors.count]
                 let shape = d.option("bulb")
-                let bulb = SKSpriteNode(texture: BulbArt.texture(shape))
-                bulb.size = shape == "star" ? CGSize(width: 13, height: 13) : shape == "classic" ? CGSize(width: 9, height: 14) : CGSize(width: 8, height: 10)
-                bulb.color = NSColor(cgColor: c) ?? .white
-                bulb.colorBlendFactor = 1
+                // A coloured glass bulb in a dark socket, hanging from the wire.
+                let bulb = SKSpriteNode(texture: BulbArt.texture(shape, colour: c))
+                bulb.size = BulbArt.size(shape)
+                bulb.anchorPoint = CGPoint(x: 0.5, y: 1)
                 bulb.position = p
+                bulb.zRotation = CGFloat.random(in: -0.12...0.12)
+                bulb.zPosition = 0.3
                 extras.addChild(bulb)
-                let g = glowNode(color: c, size: 30)
-                g.position = p
+                // A small soft halo behind the glass, so the bulb itself stays clearly visible.
+                let g = glowNode(color: c, size: 24)
+                g.position = CGPoint(x: p.x, y: p.y - bulb.size.height * 0.6)
+                g.zPosition = 0.2
                 twinkle(g)
                 extras.addChild(g)
                 next += 26
@@ -165,7 +169,7 @@ final class DecorationSprite: SKNode {
     private func lightColors(_ name: String) -> [CGColor] {
         let hex: [UInt32]
         switch name {
-        case "multi": hex = [0xff5a5a, 0xffd34f, 0x5ad1ff, 0x7dff8a, 0xff8ad8]
+        case "multi": hex = [0xff3b3b, 0x2fd16b, 0xffc928, 0x3d8bff, 0xff8a2a, 0xff5fbf, 0x3fe0e0]
         case "icy": hex = [0xbfe8ff, 0x8fd0ff, 0xffffff]
         case "candy": hex = [0xff4d5e, 0xffffff]
         case "pink": hex = [0xff8ad8, 0xffc2e6, 0xff5fa8]
@@ -214,20 +218,33 @@ final class DecorationSprite: SKNode {
         return circle
     }
 
+    /// A soft halo: bright only in a small centre, fading out fast, so light spills around
+    /// the object without hiding it.
+    static let haloTexture: SKTexture = {
+        let n = 64
+        let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let colours = [CGColor(gray: 1, alpha: 0.75), CGColor(gray: 1, alpha: 0.32), CGColor(gray: 1, alpha: 0.1), CGColor(gray: 1, alpha: 0)] as CFArray
+        let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: [0, 0.22, 0.55, 1])!
+        let c = CGPoint(x: n / 2, y: n / 2)
+        ctx.drawRadialGradient(g, startCenter: c, startRadius: 0, endCenter: c, endRadius: CGFloat(n) / 2, options: [])
+        return SKTexture(cgImage: ctx.makeImage()!)
+    }()
+
     private func glowNode(color: CGColor, size: CGFloat) -> SKSpriteNode {
-        let g = SKSpriteNode(texture: SnowTextures.shared.dot)
+        let g = SKSpriteNode(texture: DecorationSprite.haloTexture)
         g.size = CGSize(width: size, height: size)
         g.color = NSColor(cgColor: color) ?? .white
         g.colorBlendFactor = 1
         g.blendMode = .add
-        g.alpha = 0.8
+        g.alpha = 0.5
         g.zPosition = 0.2
         return g
     }
 
     private func twinkle(_ n: SKNode) {
-        let down = SKAction.fadeAlpha(to: CGFloat.random(in: 0.25...0.5), duration: Double.random(in: 0.5...1.4))
-        let up = SKAction.fadeAlpha(to: CGFloat.random(in: 0.8...1), duration: Double.random(in: 0.5...1.4))
+        let down = SKAction.fadeAlpha(to: CGFloat.random(in: 0.2...0.32), duration: Double.random(in: 0.5...1.4))
+        let up = SKAction.fadeAlpha(to: CGFloat.random(in: 0.45...0.6), duration: Double.random(in: 0.5...1.4))
         down.timingMode = .easeInEaseOut; up.timingMode = .easeInEaseOut
         n.run(.sequence([.wait(forDuration: Double.random(in: 0...1.5)), .repeatForever(.sequence([down, up]))]))
     }
@@ -236,7 +253,7 @@ final class DecorationSprite: SKNode {
         var steps: [SKAction] = []
         for _ in 0..<6 {
             steps.append(.group([.scale(to: CGFloat.random(in: 0.8...1.15), duration: Double.random(in: 0.08...0.2)),
-                                 .fadeAlpha(to: CGFloat.random(in: 0.6...0.95), duration: Double.random(in: 0.08...0.2))]))
+                                 .fadeAlpha(to: CGFloat.random(in: 0.35...0.55), duration: Double.random(in: 0.08...0.2))]))
         }
         n.run(.repeatForever(.sequence(steps)))
     }
@@ -276,21 +293,67 @@ enum BulbArt {
             }
             p.closeSubpath()
             return p
+        case "classic-glass":   // a C9-style bulb: round at the bottom, tapering up to the socket
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: r.midX - r.width * 0.28, y: r.maxY))
+            p.addCurve(to: CGPoint(x: r.midX, y: r.minY), control1: CGPoint(x: r.minX - r.width * 0.05, y: r.midY + r.height * 0.05),
+                       control2: CGPoint(x: r.minX + r.width * 0.05, y: r.minY))
+            p.addCurve(to: CGPoint(x: r.midX + r.width * 0.28, y: r.maxY), control1: CGPoint(x: r.maxX - r.width * 0.05, y: r.minY),
+                       control2: CGPoint(x: r.maxX + r.width * 0.05, y: r.midY + r.height * 0.05))
+            p.closeSubpath()
+            return p
         default:
             return CGPath(ellipseIn: r, transform: nil)
         }
     }
 
-    static func texture(_ shape: String) -> SKTexture {
-        if let t = cache[shape] { return t }
-        let size = 48
-        let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+    /// On-screen size of one bulb including its socket.
+    static func size(_ shape: String) -> CGSize {
+        switch shape {
+        case "star": return CGSize(width: 13, height: 17)
+        case "classic": return CGSize(width: 9, height: 17)
+        default: return CGSize(width: 9, height: 15)
+        }
+    }
+
+    /// One bulb drawn in its own colour: glass that's lighter in the middle and deeper at the
+    /// edge, a little white highlight, and a dark socket on top where it clips to the wire.
+    static func texture(_ shape: String, colour: CGColor) -> SKTexture {
+        let comps = colour.converted(to: CGColorSpaceCreateDeviceRGB(), intent: .defaultIntent, options: nil)?.components ?? [1, 1, 1, 1]
+        let key = "\(shape)-\(comps.map { String(format: "%.2f", $0) }.joined(separator: ","))"
+        if let t = cache[key] { return t }
+        let s = size(shape)
+        let w = Int(s.width * 4), h = Int(s.height * 4)
+        let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        ctx.addPath(path(shape, in: CGRect(x: 4, y: 4, width: size - 8, height: size - 8)))
-        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+        let W = CGFloat(w), H = CGFloat(h)
+        let socketH = H * 0.24
+        // Glass
+        let glass = CGRect(x: W * 0.06, y: 0, width: W * 0.88, height: H - socketH + H * 0.04)
+        let r = comps[0], g = comps[1], b = comps[2]
+        func mix(_ t: CGFloat) -> CGColor { CGColor(red: r + (1 - r) * t, green: g + (1 - g) * t, blue: b + (1 - b) * t, alpha: 1) }
+        func deep(_ t: CGFloat) -> CGColor { CGColor(red: r * t, green: g * t, blue: b * t, alpha: 1) }
+        ctx.saveGState()
+        ctx.addPath(path(shape == "star" ? "star" : shape == "classic" ? "classic-glass" : "round", in: glass))
+        ctx.clip()
+        let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [mix(0.65), mix(0.15), deep(0.72)] as CFArray, locations: [0, 0.45, 1])!
+        let hot = CGPoint(x: glass.midX - glass.width * 0.1, y: glass.midY + glass.height * 0.05)
+        ctx.drawRadialGradient(grad, startCenter: hot, startRadius: 0, endCenter: CGPoint(x: glass.midX, y: glass.midY),
+                               endRadius: max(glass.width, glass.height) * 0.62, options: [.drawsAfterEndLocation])
+        ctx.restoreGState()
+        // Highlight
+        ctx.setFillColor(CGColor(gray: 1, alpha: 0.7))
+        ctx.fillEllipse(in: CGRect(x: glass.minX + glass.width * 0.22, y: glass.minY + glass.height * 0.5,
+                                   width: glass.width * 0.2, height: glass.height * 0.26))
+        // Socket
+        let socket = CGRect(x: W * 0.26, y: H - socketH, width: W * 0.48, height: socketH)
+        ctx.addPath(CGPath(roundedRect: socket, cornerWidth: W * 0.08, cornerHeight: W * 0.08, transform: nil))
+        ctx.setFillColor(CGColor(red: 0.1, green: 0.17, blue: 0.11, alpha: 1))
         ctx.fillPath()
+        ctx.setFillColor(CGColor(gray: 1, alpha: 0.18))
+        ctx.fill(CGRect(x: socket.minX + socket.width * 0.15, y: socket.minY, width: socket.width * 0.18, height: socket.height))
         let t = SKTexture(cgImage: ctx.makeImage()!)
-        cache[shape] = t
+        cache[key] = t
         return t
     }
 }
