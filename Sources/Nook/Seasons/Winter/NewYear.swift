@@ -87,11 +87,16 @@ extension SeasonScene {
         let launch = SKAction.run { [weak self, weak root] in
             guard let self, let root else { return }
             self.launchRocket(in: root)
-            if Double.random(in: 0...1) < 0.25 { self.launchRocket(in: root) }   // sometimes two at once
+            if Double.random(in: 0...1) < 0.3 {                                   // sometimes a pair or a salvo
+                root.run(.sequence([.wait(forDuration: 0.15), .run { [weak self, weak root] in
+                    guard let self, let root else { return }
+                    self.launchRocket(in: root)
+                }]))
+            }
         }
         root.run(.sequence([
             .wait(forDuration: 0.6),
-            .repeat(.sequence([launch, .wait(forDuration: 0.45, withRange: 0.5)]), count: 30),
+            .repeat(.sequence([launch, .wait(forDuration: 0.6, withRange: 0.6)]), count: 22),
             .wait(forDuration: 4),
             .removeFromParent()
         ]))
@@ -128,13 +133,21 @@ extension SeasonScene {
     }
 
     private static let fireworkColours: [NSColor] = [
-        NSColor(red: 1.00, green: 0.30, blue: 0.30, alpha: 1), NSColor(red: 1.00, green: 0.82, blue: 0.30, alpha: 1),
-        NSColor(red: 0.35, green: 0.85, blue: 1.00, alpha: 1), NSColor(red: 0.55, green: 1.00, blue: 0.55, alpha: 1),
-        NSColor(red: 1.00, green: 0.50, blue: 0.90, alpha: 1), NSColor(red: 0.75, green: 0.60, blue: 1.00, alpha: 1),
-        .white
+        NSColor(red: 1.00, green: 0.22, blue: 0.20, alpha: 1),   // red
+        NSColor(red: 1.00, green: 0.62, blue: 0.15, alpha: 1),   // orange
+        NSColor(red: 1.00, green: 0.85, blue: 0.40, alpha: 1),   // gold
+        NSColor(red: 0.30, green: 1.00, blue: 0.35, alpha: 1),   // green
+        NSColor(red: 0.25, green: 0.65, blue: 1.00, alpha: 1),   // blue
+        NSColor(red: 0.80, green: 0.35, blue: 1.00, alpha: 1),   // violet
+        NSColor(red: 1.00, green: 0.35, blue: 0.75, alpha: 1),   // pink
+        NSColor(red: 0.95, green: 0.97, blue: 1.00, alpha: 1)    // silver-white
     ]
+    private static let gold = NSColor(red: 1.0, green: 0.72, blue: 0.32, alpha: 1)
 
-    private func spark(_ colour: NSColor, size d: CGFloat) -> SKSpriteNode {
+    private enum Shell: CaseIterable { case peony, willow, glitter, ring, twoTone }
+
+    /// A soft, glowing dot.
+    private func glowDot(_ colour: NSColor, size d: CGFloat) -> SKSpriteNode {
         let s = SKSpriteNode(texture: SnowTextures.shared.dot)
         s.color = colour
         s.colorBlendFactor = 1
@@ -143,59 +156,141 @@ extension SeasonScene {
         return s
     }
 
-    private func launchRocket(in root: SKNode) {
-        let w = size.width, h = size.height
-        let start = CGPoint(x: w * CGFloat.random(in: 0.12...0.88), y: -10)
-        let top = CGPoint(x: start.x + CGFloat.random(in: -60...60), y: h * CGFloat.random(in: 0.5...0.85))
-        let colour = SeasonScene.fireworkColours.randomElement()!
-        let second = SeasonScene.fireworkColours.randomElement()!
-
-        let rocket = spark(NSColor(red: 1, green: 0.9, blue: 0.7, alpha: 1), size: 6)
-        rocket.position = start
-        root.addChild(rocket)
-
-        // A fading trail behind the rocket as it climbs.
-        let trail = SKAction.run { [weak self, weak root, weak rocket] in
-            guard let self, let root, let rocket else { return }
-            let t = self.spark(NSColor(red: 1, green: 0.75, blue: 0.4, alpha: 1), size: 4)
-            t.position = rocket.position
-            root.addChild(t)
-            t.run(.sequence([.group([.fadeOut(withDuration: 0.5), .scale(to: 0.3, duration: 0.5)]), .removeFromParent()]))
-        }
-        let rise = SKAction.move(to: top, duration: TimeInterval.random(in: 1.0...1.4))
-        rise.timingMode = .easeOut
-        rocket.run(.group([.repeat(.sequence([trail, .wait(forDuration: 0.03)]), count: 45), rise]))
-        rocket.run(.sequence([.wait(forDuration: rise.duration), .run { [weak self, weak root] in
-            guard let self, let root else { return }
-            self.burst(at: top, colour: colour, second: second, in: root)
-        }, .removeFromParent()]))
+    /// The fading streak a spark leaves behind it.
+    private func trail(_ colour: NSColor, length: CGFloat, size d: CGFloat, in root: SKNode) -> SKEmitterNode {
+        let e = SKEmitterNode()
+        e.particleTexture = SnowTextures.shared.dot
+        e.particleBirthRate = 70
+        e.particleLifetime = length
+        e.particleLifetimeRange = length * 0.3
+        e.particleSize = CGSize(width: d, height: d)
+        e.particleScale = 1
+        e.particleScaleSpeed = -1 / length
+        e.particleAlpha = 0.75
+        e.particleAlphaSpeed = -0.75 / length
+        e.particleColor = colour
+        e.particleColorBlendFactor = 1
+        e.particleBlendMode = .add
+        e.particleSpeed = 6
+        e.particleSpeedRange = 6
+        e.emissionAngleRange = .pi * 2
+        e.yAcceleration = -18
+        e.targetNode = root           // the streak stays in the sky as the spark moves on
+        return e
     }
 
-    private func burst(at p: CGPoint, colour: NSColor, second: NSColor, in root: SKNode) {
-        let flash = spark(.white, size: 90)
-        flash.position = p
-        flash.alpha = 0.9
-        root.addChild(flash)
-        flash.run(.sequence([.group([.fadeOut(withDuration: 0.35), .scale(to: 1.6, duration: 0.35)]), .removeFromParent()]))
+    private func launchRocket(in root: SKNode) {
+        let w = size.width, h = size.height
+        let start = CGPoint(x: w * CGFloat.random(in: 0.1...0.9), y: -10)
+        let top = CGPoint(x: start.x + CGFloat.random(in: -80...80), y: h * CGFloat.random(in: 0.52...0.86))
+        let shell = Shell.allCases.randomElement()!
 
-        let count = Int.random(in: 55...80)
-        let reach = CGFloat.random(in: 140...240) * min(1.4, max(0.8, size.width / 1500))
+        // The rising shell: a dim spark with a crackly orange tail, slowing as it climbs.
+        let rocket = glowDot(NSColor(red: 1, green: 0.8, blue: 0.5, alpha: 1), size: 5)
+        rocket.position = start
+        let tail = trail(NSColor(red: 1, green: 0.55, blue: 0.2, alpha: 1), length: 0.5, size: 3.5, in: root)
+        tail.particleBirthRate = 120
+        tail.particleSpeed = 20
+        tail.emissionAngle = -.pi / 2
+        tail.emissionAngleRange = 0.5
+        rocket.addChild(tail)
+        root.addChild(rocket)
+
+        let rise = TimeInterval.random(in: 1.2...1.7)
+        let wobble = CGFloat.random(in: -10...10)
+        rocket.run(.sequence([
+            .customAction(withDuration: rise) { node, t in
+                let f = t / CGFloat(rise)
+                let ease = 1 - pow(1 - f, 2.2)              // fast at first, slowing near the top
+                node.position = CGPoint(x: start.x + (top.x - start.x) * ease + sin(f * 9) * wobble * (1 - f),
+                                        y: start.y + (top.y - start.y) * ease)
+            },
+            .run { [weak self, weak root] in
+                guard let self, let root else { return }
+                self.explode(shell, at: top, in: root)
+            },
+            .run { tail.particleBirthRate = 0 },
+            .fadeOut(withDuration: 0.05),
+            .wait(forDuration: 0.6),
+            .removeFromParent()
+        ]))
+    }
+
+    private func explode(_ shell: Shell, at p: CGPoint, in root: SKNode) {
+        let colours = SeasonScene.fireworkColours
+        let main = shell == .willow ? SeasonScene.gold : colours.randomElement()!
+        let other = colours.filter { $0 != main }.randomElement()!
+        let scale = min(1.35, max(0.8, size.width / 1500))
+
+        // The bang lights up the whole sky for a moment, then a bright core flash.
+        let sky = SKSpriteNode(color: main, size: size)
+        sky.anchorPoint = .zero
+        sky.blendMode = .add
+        sky.alpha = 0.10
+        sky.zPosition = -0.5
+        root.addChild(sky)
+        sky.run(.sequence([.fadeOut(withDuration: 0.5), .removeFromParent()]))
+        let core = glowDot(.white, size: 130 * scale)
+        core.position = p
+        root.addChild(core)
+        core.run(.sequence([.group([.fadeOut(withDuration: 0.25), .scale(to: 1.5, duration: 0.25)]), .removeFromParent()]))
+
+        let count: Int, speed: ClosedRange<CGFloat>, life: ClosedRange<TimeInterval>, drag: CGFloat, trailLength: CGFloat
+        switch shell {
+        case .peony, .twoTone: count = 90; speed = 260...340; life = 1.5...2.1; drag = 1.6; trailLength = 0.45
+        case .willow:          count = 60; speed = 220...300; life = 2.8...3.6; drag = 2.2; trailLength = 1.1
+        case .glitter:         count = 70; speed = 240...320; life = 1.8...2.4; drag = 1.8; trailLength = 0.5
+        case .ring:            count = 48; speed = 300...320; life = 1.5...1.9; drag = 1.5; trailLength = 0.3
+        }
+        let tilt = CGFloat.random(in: 0.35...0.8)          // how flat a ring looks
+        let spin = CGFloat.random(in: 0...(.pi))
+
         for i in 0..<count {
-            let angle = CGFloat(i) / CGFloat(count) * .pi * 2 + CGFloat.random(in: -0.05...0.05)
-            let inner = i % 3 == 0                       // an inner ring in a second colour
-            let dist = reach * (inner ? 0.55 : CGFloat.random(in: 0.85...1.05))
-            let s = spark(inner ? second : colour, size: CGFloat.random(in: 4...7))
+            // Direction: spread through a sphere seen from the side (so the middle fills in),
+            // or round a tilted ring.
+            let dx: CGFloat, dy: CGFloat
+            if shell == .ring {
+                let a = CGFloat(i) / CGFloat(count) * .pi * 2
+                let x = cos(a), y = sin(a) * tilt
+                dx = x * cos(spin) - y * sin(spin); dy = x * sin(spin) + y * cos(spin)
+            } else {
+                let z = CGFloat.random(in: -1...1), a = CGFloat.random(in: 0...(.pi * 2))
+                let r = sqrt(1 - z * z)
+                dx = r * cos(a); dy = r * sin(a)
+            }
+            let v = CGFloat.random(in: speed) * scale
+            let vx = dx * v, vy = dy * v
+            let colour = shell == .twoTone && i % 2 == 0 ? other : main
+            let lifetime = TimeInterval.random(in: life)
+
+            let s = glowDot(.white, size: CGFloat.random(in: 5...7))
             s.position = p
+            let streak = trail(colour, length: trailLength, size: 4.5, in: root)
+            s.addChild(streak)
             root.addChild(s)
-            let out = SKAction.moveBy(x: cos(angle) * dist, y: sin(angle) * dist, duration: 1.1)
-            out.timingMode = .easeOut
-            let droop = SKAction.moveBy(x: 0, y: -70, duration: 1.3)
-            droop.timingMode = .easeIn
-            let twinkle = SKAction.sequence([.wait(forDuration: 0.7),
-                                             .repeat(.sequence([.fadeAlpha(to: 0.4, duration: 0.08),
-                                                                .fadeAlpha(to: 1, duration: 0.08)]), count: 3),
-                                             .group([.fadeOut(withDuration: 0.9), .scale(to: 0.3, duration: 0.9)])])
-            s.run(.sequence([.group([.sequence([out, droop]), twinkle]), .removeFromParent()]))
+
+            // Real motion: air slows the spark down while gravity pulls it into a droop.
+            let g: CGFloat = shell == .willow ? 70 : 95
+            let k = drag
+            s.run(.sequence([
+                .customAction(withDuration: lifetime) { node, elapsed in
+                    let t = elapsed
+                    let decay = (1 - exp(-k * t)) / k
+                    node.position = CGPoint(x: p.x + vx * decay,
+                                            y: p.y + (vy + g / k) * decay - g / k * t)
+                    let f = t / CGFloat(lifetime)
+                    guard let sprite = node as? SKSpriteNode else { return }
+                    // White-hot at first, then its own colour, then it burns out.
+                    sprite.color = f < 0.12 ? .white : colour
+                    var alpha = f < 0.7 ? 1 : max(0, 1 - (f - 0.7) / 0.3)
+                    if shell == .glitter, f > 0.45 { alpha *= CGFloat.random(in: 0...1) > 0.5 ? 1 : 0.15 }   // crackle
+                    sprite.alpha = alpha
+                    streak.particleAlpha = 0.75 * alpha
+                    if f > 0.85 { streak.particleBirthRate = 0 }
+                },
+                .wait(forDuration: TimeInterval(trailLength) * 1.3),   // let the streak fade out
+                .removeFromParent()
+            ]))
         }
     }
 }
