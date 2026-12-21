@@ -364,69 +364,66 @@ final class WinterVisitors {
 
         // Like a real snow blower, the snow it scoops up shoots out of the chute on top: a dense jet
         // that fans out into a misty plume behind it and drifts away. Just for show: it never lands.
-        updateSpray(v, on: pushing || v.cleared > 0.3, heavy: pushing)
+        updateSpray(v, on: pushing || v.cleared > 0.05 || snowDepth(pile, fromU: v.u, length: 30, dir: -v.dir) < pile.maxHeight, heavy: pushing)
         v.cleared = 0
     }
 
     private func makeSpray(_ v: Visitor) {
         let k = VisitorArt.displayScale
-        // The jet: lots of small, bright flakes in a tight stream that spread and soften as they fly.
-        let jet = SKEmitterNode()
-        jet.particleTexture = SnowTextures.shared.dot
-        jet.particleLifetime = 1.2
-        jet.particleLifetimeRange = 0.5
-        jet.particleSpeed = 185 * k
-        jet.particleSpeedRange = 45 * k
-        jet.emissionAngleRange = 0.2
-        jet.yAcceleration = -200 * k
-        jet.particleSize = CGSize(width: 3 * k, height: 3 * k)
-        jet.particleScaleRange = 0.6
-        jet.particleScaleSpeed = 1.8
-        jet.particleAlpha = 0.95
-        jet.particleAlphaRange = 0.1
-        jet.particleAlphaSpeed = -0.8
-        jet.particleColor = NSColor(red: 0.96, green: 0.98, blue: 1, alpha: 1)
-        jet.particleColorBlendFactor = 1
-        jet.particlePositionRange = CGVector(dx: 3 * k, dy: 2 * k)
-        // The plume: big soft puffs of powder that billow out and hang in the air.
-        let mist = SKEmitterNode()
-        mist.particleTexture = SnowTextures.shared.dot
-        mist.particleLifetime = 1.9
-        mist.particleLifetimeRange = 0.6
-        mist.particleSpeed = 150 * k
-        mist.particleSpeedRange = 50 * k
-        mist.emissionAngleRange = 0.38
-        mist.yAcceleration = -80 * k
-        mist.particleSize = CGSize(width: 9 * k, height: 9 * k)
-        mist.particleScaleRange = 0.5
-        mist.particleScaleSpeed = 3.2
-        mist.particleAlpha = 0.32
-        mist.particleAlphaRange = 0.1
-        mist.particleAlphaSpeed = -0.17
-        mist.particleColor = .white
-        mist.particleColorBlendFactor = 1
-        for e in [mist, jet] {
+        func emitter(size: CGFloat, life: CGFloat, alpha: CGFloat, alphaSpeed: CGFloat, grow: CGFloat) -> SKEmitterNode {
+            let e = SKEmitterNode()
+            e.particleTexture = SnowTextures.shared.dot
+            e.particleLifetime = life
+            e.particleLifetimeRange = life * 0.25
+            e.particleSize = CGSize(width: size * k, height: size * k)
+            e.particleScaleRange = 0.5
+            e.particleScaleSpeed = grow
+            e.particleAlpha = alpha
+            e.particleAlphaRange = 0.15
+            e.particleAlphaSpeed = alphaSpeed
+            e.particleColor = NSColor(red: 0.97, green: 0.99, blue: 1, alpha: 1)
+            e.particleColorBlendFactor = 1
             e.particleBirthRate = 0
             e.targetNode = layer          // the spray stays in the air as the tractor drives on
             e.zPosition = 19
             layer.addChild(e)
+            return e
         }
-        v.spray = [jet, mist]
+        // The fountain: a tight, fast stream that shoots high, arcs over and rains down behind.
+        let stream = emitter(size: 3.2, life: 2.1, alpha: 1, alphaSpeed: -0.35, grow: 0.5)
+        stream.particleSpeed = 300 * k
+        stream.particleSpeedRange = 25 * k
+        stream.emissionAngleRange = 0.07
+        stream.yAcceleration = -260 * k
+        // Fine spray fanning out around the stream as it breaks up.
+        let fan = emitter(size: 2.2, life: 1.8, alpha: 0.85, alphaSpeed: -0.45, grow: 0.3)
+        fan.particleSpeed = 270 * k
+        fan.particleSpeedRange = 90 * k
+        fan.emissionAngleRange = 0.32
+        fan.yAcceleration = -260 * k
+        // A soft haze of powder that hangs where the spray falls.
+        let haze = emitter(size: 10, life: 2.4, alpha: 0.16, alphaSpeed: -0.06, grow: 2.2)
+        haze.particleSpeed = 230 * k
+        haze.particleSpeedRange = 60 * k
+        haze.emissionAngleRange = 0.2
+        haze.yAcceleration = -150 * k
+        v.spray = [stream, fan, haze]
     }
 
     private func updateSpray(_ v: Visitor, on: Bool, heavy: Bool) {
         if v.spray.isEmpty { makeSpray(v) }
         let k = VisitorArt.displayScale
         let chute = CGPoint(x: v.pos.x + v.dir * VisitorArt.ploughExhaust.x, y: v.pos.y + VisitorArt.ploughExhaust.y)
-        // Up and backwards: about 60 degrees above the ground, away from where it's driving.
-        let angle: CGFloat = v.dir > 0 ? .pi - 1.0 : 1.0
+        // Steeply up and backwards (about 70 degrees), away from where it's driving, like a fountain.
+        let angle: CGFloat = v.dir > 0 ? .pi - 1.22 : 1.22
         for e in v.spray {
             e.position = chute
             e.emissionAngle = angle
-            e.xAcceleration = -v.dir * 14 * k
+            e.xAcceleration = -v.dir * 10 * k
         }
-        v.spray[0].particleBirthRate = on ? (heavy ? 280 : 120) : 0
-        v.spray[1].particleBirthRate = on ? (heavy ? 48 : 20) : 0
+        v.spray[0].particleBirthRate = on ? (heavy ? 520 : 300) : 0
+        v.spray[1].particleBirthRate = on ? (heavy ? 260 : 120) : 0
+        v.spray[2].particleBirthRate = on ? (heavy ? 40 : 18) : 0
     }
 
     /// Lets the last of the spray drift away before the emitters go.
