@@ -13,6 +13,7 @@ mkdir -p "$APP_TMP/Contents/MacOS" "$APP_TMP/Contents/Resources"
 cp .build/release/Nook "$APP_TMP/Contents/MacOS/Nook"
 cp Resources/Info.plist "$APP_TMP/Contents/Info.plist"
 if [ -d Resources/Wallpapers ]; then cp -R Resources/Wallpapers "$APP_TMP/Contents/Resources/Wallpapers"; fi
+iconutil -c icns Resources/AppIcon.iconset -o "$APP_TMP/Contents/Resources/AppIcon.icns"
 xattr -cr "$APP_TMP"
 # Free "ad-hoc" signature so macOS will run it locally. No Apple account needed.
 codesign --force --sign - "$APP_TMP" >/dev/null
