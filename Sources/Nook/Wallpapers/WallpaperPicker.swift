@@ -5,9 +5,12 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// The "Choose Wallpaper" window.
-final class WallpaperPickerController {
+final class WallpaperPickerController: NSObject, NSWindowDelegate {
     static let shared = WallpaperPickerController()
     private var window: NSWindow?
+
+    /// Closing the window without clicking Apply puts your previous wallpaper back.
+    func windowWillClose(_ notification: Notification) { WallpaperManager.shared.endPreview() }
 
     func show() {
         if window == nil {
@@ -19,6 +22,7 @@ final class WallpaperPickerController {
             w.minSize = NSSize(width: 560, height: 400)
             w.isReleasedWhenClosed = false
             w.center()
+            w.delegate = self
             window = w
         }
         NSApp.activate(ignoringOtherApps: true)
@@ -27,7 +31,10 @@ final class WallpaperPickerController {
 
     static let didAddWallpaper = Notification.Name("NookDidAddWallpaper")
 
-    func close() { window?.orderOut(nil) }
+    func close() {
+        window?.orderOut(nil)
+        WallpaperManager.shared.endPreview()
+    }
 
     /// Applies a wallpaper and closes the window.
     func apply(_ w: Wallpaper) {
@@ -139,7 +146,8 @@ struct WallpaperPickerView: View {
                     .disabled(currentID == nil)
                 Spacer()
                 if let s = selected {
-                    Text(s.title).foregroundStyle(.secondary).lineLimit(1)
+                    Text(s.id == currentID ? s.title : "Trying \(s.title) on your desktop. Click Apply to keep it.")
+                        .foregroundStyle(.secondary).lineLimit(1)
                 }
                 Button(selectedID != nil && selectedID == currentID ? "Applied" : "Apply") {
                     if let s = selected { WallpaperPickerController.shared.apply(s) }
@@ -238,7 +246,11 @@ struct WallpaperPickerView: View {
         .contentShape(Rectangle())
         // Click to select; double-click applies straight away.
         .onTapGesture(count: 2) { selectedID = w.id; WallpaperPickerController.shared.apply(w) }
-        .onTapGesture { selectedID = w.id }
+        .onTapGesture {
+            // One click shows it on your desktop so you can see it full size; Apply keeps it.
+            selectedID = w.id
+            WallpaperManager.shared.preview(w)
+        }
     }
 
     private func badge(_ symbol: String) -> some View {

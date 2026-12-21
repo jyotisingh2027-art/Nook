@@ -24,6 +24,44 @@ final class WallpaperManager {
 
     var hasOriginalSaved: Bool { !originals.isEmpty }
 
+    /// A wallpaper being tried out from the picker: shown on the desktop but not applied until
+    /// you click Apply. Closing the picker puts back what was there before.
+    private(set) var previewID: String?
+    private var beforePreview: [String: URL] = [:]
+
+    func preview(_ w: Wallpaper) {
+        if previewID == nil {
+            beforePreview = [:]
+            for screen in NSScreen.screens {
+                if let url = NSWorkspace.shared.desktopImageURL(for: screen) { beforePreview[key(for: screen)] = url }
+            }
+            video?.stop()          // a moving wallpaper would hide the preview
+            video = nil
+        }
+        previewID = w.id
+        guard let url = stillImageURL(for: w) else { return }
+        for screen in NSScreen.screens { setDesktop(url, on: screen) }
+    }
+
+    /// Ends a try-out without applying it: the previous wallpaper comes back.
+    func endPreview() {
+        guard previewID != nil else { return }
+        previewID = nil
+        for screen in NSScreen.screens {
+            if let url = beforePreview[key(for: screen)] { setDesktop(url, on: screen) }
+        }
+        beforePreview = [:]
+        if let id = currentID, let w = WallpaperLibrary.shared.wallpaper(id: id), w.kind == .video { startVideo(w) }
+    }
+
+    private func setDesktop(_ url: URL, on screen: NSScreen) {
+        let options: [NSWorkspace.DesktopImageOptionKey: Any] = [
+            .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,
+            .allowClipping: true
+        ]
+        try? NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: options)
+    }
+
     /// Wallpapers that have been applied at least once, most recent first.
     var recentIDs: [String] {
         get { (defaults.stringArray(forKey: "recentWallpapers") ?? []).filter { WallpaperLibrary.shared.wallpaper(id: $0) != nil } }
@@ -46,6 +84,12 @@ final class WallpaperManager {
     }
 
     func apply(_ w: Wallpaper) {
+        // Applying the one being tried out: it stays, and "before" is what to restore later.
+        if previewID != nil {
+            previewID = nil
+            if originals.isEmpty { originals = beforePreview.mapValues(\.path) }
+            beforePreview = [:]
+        }
         saveOriginalsIfNeeded()
         video?.stop()
         video = nil
@@ -60,6 +104,8 @@ final class WallpaperManager {
     }
 
     func restoreOriginal() {
+        previewID = nil
+        beforePreview = [:]
         video?.stop()
         video = nil
         let saved = originals
@@ -125,7 +171,7 @@ final class WallpaperManager {
     }
 
     private func reapplyIfNeeded(force: Bool = false) {
-        guard let id = currentID, let w = WallpaperLibrary.shared.wallpaper(id: id), let url = stillImageURL(for: w) else { return }
+        guard let id = previewID ?? currentID, let w = WallpaperLibrary.shared.wallpaper(id: id), let url = stillImageURL(for: w) else { return }
         let options: [NSWorkspace.DesktopImageOptionKey: Any] = [
             .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,
             .allowClipping: true
