@@ -166,14 +166,43 @@ final class DecorationStore: ObservableObject {
 
     // MARK: - Hit testing (global coordinates)
 
-    enum Part { case body, end1, end2, bend1, bend2, remove }
+    enum Part { case body, end1, end2, bend1, bend2, remove, resize, rotate }
+
+    /// The selection box around a decoration: centred on it, turned with it.
+    struct Box {
+        let centre: CGPoint
+        let half: CGSize        // half the box's width and height, before turning
+        let angle: CGFloat
+        func toLocal(_ p: CGPoint) -> CGPoint {
+            let dx = p.x - centre.x, dy = p.y - centre.y
+            return CGPoint(x: dx * cos(-angle) - dy * sin(-angle), y: dx * sin(-angle) + dy * cos(-angle))
+        }
+        func toScreen(_ l: CGPoint) -> CGPoint {
+            CGPoint(x: centre.x + l.x * cos(angle) - l.y * sin(angle), y: centre.y + l.x * sin(angle) + l.y * cos(angle))
+        }
+        var corners: [CGPoint] { [CGPoint(x: -half.width, y: -half.height), CGPoint(x: half.width, y: -half.height),
+                                  CGPoint(x: -half.width, y: half.height), CGPoint(x: half.width, y: half.height)] }
+        /// The round handle above the box that turns the decoration.
+        var rotateHandle: CGPoint { CGPoint(x: 0, y: half.height + 30) }
+        /// The red ✕, just outside the top-right corner.
+        var removeHandle: CGPoint { CGPoint(x: half.width + 18, y: half.height + 18) }
+    }
+
+    static let boxPadding: CGFloat = 8
+
+    func box(_ d: PlacedDecoration) -> Box {
+        let s = DecorationRenderer.shared.render(d).size
+        return Box(centre: CGPoint(x: d.x, y: d.y + s.height / 2),
+                   half: CGSize(width: s.width / 2 + Self.boxPadding, height: s.height / 2 + Self.boxPadding),
+                   angle: CGFloat(d.rotation ?? 0))
+    }
 
     /// Where the red ✕ sits on a selected decoration, in screen coordinates: the top-right
     /// corner of its outline (for string lights, just above the first end).
     func removeButtonPoint(_ d: PlacedDecoration) -> CGPoint {
         if d.kind == .lights { return CGPoint(x: d.x, y: d.y + 26) }
-        let r = DecorationRenderer.shared.render(d)
-        return CGPoint(x: d.x + r.size.width / 2 + 6, y: d.y + r.size.height + 6)
+        let b = box(d)
+        return b.toScreen(b.removeHandle)
     }
 
     func hitTest(_ p: CGPoint) -> (id: UUID, part: Part)? {
@@ -182,6 +211,14 @@ final class DecorationStore: ObservableObject {
         if let id = selectedID, let d = items.first(where: { $0.id == id }) {
             let b = removeButtonPoint(d)
             if hypot(p.x - b.x, p.y - b.y) < 14 { return (id, .remove) }
+        }
+        // The selected decoration's corner handles (resize) and top handle (turn).
+        if let id = selectedID, let d = items.first(where: { $0.id == id }), d.kind != .lights {
+            let b = box(d), l = b.toLocal(p)
+            if hypot(l.x - b.rotateHandle.x, l.y - b.rotateHandle.y) < 13 { return (id, .rotate) }
+            if b.corners.contains(where: { hypot(l.x - $0.x, l.y - $0.y) < 12 }) { return (id, .resize) }
+            // Anywhere inside its box grabs it, so it's easy to move once selected.
+            if abs(l.x) <= b.half.width, abs(l.y) <= b.half.height { return (id, .body) }
         }
         for d in items.reversed() {
             if d.kind == .lights {
@@ -197,9 +234,10 @@ final class DecorationStore: ObservableObject {
                 continue
             }
             let r = DecorationRenderer.shared.render(d)
-            let frame = CGRect(x: d.x - r.size.width / 2, y: d.y, width: r.size.width, height: r.size.height)
-            guard frame.contains(p) else { continue }
-            if r.isSolid(at: CGPoint(x: p.x - frame.minX, y: p.y - frame.minY)) { return (d.id, .body) }
+            let l = box(d).toLocal(p)          // undo any turn, then test the picture itself
+            let q = CGPoint(x: l.x + r.size.width / 2, y: l.y + r.size.height / 2)
+            guard q.x >= 0, q.y >= 0, q.x < r.size.width, q.y < r.size.height else { continue }
+            if r.isSolid(at: q) { return (d.id, .body) }
         }
         return nil
     }

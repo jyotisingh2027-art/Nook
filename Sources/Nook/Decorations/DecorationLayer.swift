@@ -53,6 +53,8 @@ final class DecorationLayer: SKNode {
 final class DecorationSprite: SKNode {
     private let sprite = SKSpriteNode()
     private let extras = SKNode()
+    /// Holds the picture, its glows and its selection box, centred, so the whole thing turns together.
+    private let body = SKNode()
     private var outline: SKShapeNode?
     private var contentKey = ""
     private var outlineKey = ""
@@ -60,8 +62,9 @@ final class DecorationSprite: SKNode {
     override init() {
         super.init()
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0)
-        addChild(sprite)
-        addChild(extras)
+        addChild(body)
+        body.addChild(sprite)
+        body.addChild(extras)
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("not used") }
@@ -69,6 +72,10 @@ final class DecorationSprite: SKNode {
     func update(_ d: PlacedDecoration, origin: CGPoint, selected: Bool) {
         if d.kind == .lights {
             position = .zero
+            body.position = .zero
+            body.zRotation = 0
+            sprite.position = .zero
+            extras.position = .zero
             let key = "\(d.x),\(d.y),\(d.x2),\(d.y2),\(d.sag),\(String(describing: d.bends)),\(d.option("colors")),\(d.option("wire")),\(d.option("bulb")),\(origin)"
             if key != contentKey {
                 contentKey = key
@@ -80,6 +87,11 @@ final class DecorationSprite: SKNode {
 
         position = CGPoint(x: d.x - origin.x, y: d.y - origin.y)
         let r = DecorationRenderer.shared.render(d)
+        // Turn around the middle of the decoration.
+        body.position = CGPoint(x: 0, y: r.size.height / 2)
+        body.zRotation = CGFloat(d.rotation ?? 0)
+        sprite.position = CGPoint(x: 0, y: -r.size.height / 2)
+        extras.position = sprite.position
         let opts = d.options.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
         let key = "\(d.kind)|\(d.scale)|\(opts)|\(d.seed)"
         if key != contentKey {
@@ -102,9 +114,40 @@ final class DecorationSprite: SKNode {
             }
         }
         setOutline(selected, key: "S\(r.size)") {
-            let rect = CGRect(x: -r.size.width / 2 - 6, y: -6, width: r.size.width + 12, height: r.size.height + 12)
-            let o = SKShapeNode(rect: rect, cornerRadius: 10)
-            o.addChild(self.removeButton(at: CGPoint(x: rect.maxX, y: rect.maxY)))
+            let b = DecorationStore.shared.box(d)
+            let rect = CGRect(x: -b.half.width, y: -b.half.height, width: b.half.width * 2, height: b.half.height * 2)
+            let o = SKShapeNode(rect: rect, cornerRadius: 6)
+            // Square handles on the corners to resize.
+            for c in b.corners {
+                let h = SKShapeNode(rect: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12), cornerRadius: 2)
+                h.fillColor = .white
+                h.strokeColor = NSColor(red: 0.2, green: 0.55, blue: 1, alpha: 1)
+                h.lineWidth = 2
+                h.zPosition = 1
+                o.addChild(h)
+            }
+            // A round handle on a short stalk above the box to turn it.
+            let stalk = CGMutablePath()
+            stalk.move(to: CGPoint(x: 0, y: b.half.height))
+            stalk.addLine(to: CGPoint(x: 0, y: b.rotateHandle.y - 8))
+            let stalkNode = SKShapeNode(path: stalk)
+            stalkNode.strokeColor = NSColor(red: 0.2, green: 0.55, blue: 1, alpha: 1)
+            stalkNode.lineWidth = 2
+            o.addChild(stalkNode)
+            let turn = SKShapeNode(circleOfRadius: 8)
+            turn.position = b.rotateHandle
+            turn.fillColor = .white
+            turn.strokeColor = NSColor(red: 0.2, green: 0.55, blue: 1, alpha: 1)
+            turn.lineWidth = 2
+            turn.zPosition = 1
+            let arrow = SKLabelNode(text: "↻")
+            arrow.fontName = "HelveticaNeue-Bold"
+            arrow.fontSize = 12
+            arrow.fontColor = NSColor(red: 0.2, green: 0.55, blue: 1, alpha: 1)
+            arrow.verticalAlignmentMode = .center
+            turn.addChild(arrow)
+            o.addChild(turn)
+            o.addChild(self.removeButton(at: b.removeHandle))
             return o
         }
     }
@@ -196,7 +239,7 @@ final class DecorationSprite: SKNode {
         o.glowWidth = 0
         o.fillColor = NSColor(red: 0.2, green: 0.55, blue: 1, alpha: 0.1)
         o.zPosition = 0.5
-        addChild(o)
+        body.addChild(o)
         outline = o
         outlineKey = key
     }

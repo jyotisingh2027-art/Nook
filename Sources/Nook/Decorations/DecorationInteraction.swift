@@ -46,6 +46,26 @@ final class DecorationInteraction {
             d.x2 += dx; d.y2 += dy
         case .remove:
             break
+        case .resize:
+            // Drag a corner away from the middle to make it bigger, towards it to make it smaller.
+            let b = store.box(d)
+            let start = hypot(dragStart.x - b.centre.x, dragStart.y - b.centre.y)
+            let now = hypot(p.x - b.centre.x, p.y - b.centre.y)
+            guard start > 4 else { break }
+            let oldHeight = DecorationRenderer.shared.render(d).size.height
+            d.scale = min(3, max(0.3, d.scale * Double(now / start)))
+            // Keep its middle in place while it grows or shrinks.
+            let newHeight = DecorationRenderer.shared.render(d).size.height
+            d.y += Double(oldHeight - newHeight) / 2
+        case .rotate:
+            // Drag the round handle around the middle; it snaps upright near 0°.
+            let b = store.box(d)
+            let a0 = atan2(dragStart.y - b.centre.y, dragStart.x - b.centre.x)
+            let a1 = atan2(p.y - b.centre.y, p.x - b.centre.x)
+            var angle = (d.rotation ?? 0) + Double(a1 - a0)
+            angle = atan2(sin(angle), cos(angle))
+            if abs(angle) < 0.07 { angle = 0 }
+            d.rotation = angle == 0 ? nil : angle
         case .bend1, .bend2:
             // Shaping the strand: move one of the two middle points.
             var b = StringLightsGeometry.bendPoints(d)
