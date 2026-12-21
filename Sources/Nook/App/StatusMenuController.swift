@@ -314,6 +314,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         stats.state = Analytics.shared.isEnabled ? .on : .off
         stats.toolTip = "Sends anonymous counts (like \"a game was played\") to help improve Nook. No names, files or screen contents."
         menu.addItem(stats)
+        let login = NSMenuItem(title: "Open Nook at Login", action: #selector(toggleLoginItem), keyEquivalent: "")
+        login.target = self
+        login.state = LoginItem.isOn ? .on : .off
+        login.toolTip = "Start Nook automatically when you log in to your Mac."
+        menu.addItem(login)
         let quit = NSMenuItem(title: "Quit Nook", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -414,7 +419,27 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     @objc private func togglePause() { Settings.shared.isPaused.toggle() }
 
-    @objc private func quit() { NSApp.terminate(nil) }
+    @objc private func toggleLoginItem() { LoginItem.set(!LoginItem.isOn) }
+
+    /// Before quitting, tell people how to get Nook back (until they tick "Don't show this again").
+    @objc private func quit() {
+        let key = "quitTipHidden"
+        if !UserDefaults.standard.bool(forKey: key) {
+            let alert = NSAlert()
+            alert.messageText = "Quit Nook?"
+            alert.informativeText = "The snow, visitors and games will stop. Your wallpaper and decorations are kept.\n\nTo bring Nook back, press Command-Space and type Nook, or open it from Launchpad or your Applications folder."
+                + (LoginItem.isOn ? " It will also start by itself next time you log in." : "")
+            alert.addButton(withTitle: "Quit Nook")
+            alert.addButton(withTitle: "Cancel")
+            alert.showsSuppressionButton = true
+            alert.suppressionButton?.title = "Don't show this again"
+            NSApp.activate(ignoringOtherApps: true)
+            let answer = alert.runModal()
+            if alert.suppressionButton?.state == .on { UserDefaults.standard.set(true, forKey: key) }
+            guard answer == .alertFirstButtonReturn else { return }
+        }
+        NSApp.terminate(nil)
+    }
 }
 
 private extension NSFont {

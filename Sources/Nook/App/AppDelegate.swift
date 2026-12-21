@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay = OverlayController(season: WinterSeason())
         overlay.start()
         NewYearCelebration.shared.start()
+        LoginItem.turnOnFirstTime()
         statusMenu = StatusMenuController(overlay: overlay)
         watchDeleteKey()
     }
