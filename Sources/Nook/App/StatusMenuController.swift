@@ -3,6 +3,11 @@ import AppKit
 /// The snowflake icon in the menu bar and its menu.
 final class StatusMenuController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+
+    /// Opens the Nook menu under its icon, so people can see where Nook lives.
+    func showMenu() {
+        statusItem.button?.performClick(nil)
+    }
     private let overlay: OverlayController
     private let menu = NSMenu()
 

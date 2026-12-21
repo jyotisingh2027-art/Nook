@@ -4,6 +4,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlay: OverlayController!
     private var statusMenu: StatusMenuController!
 
+    /// Opening Nook again (from Spotlight, Launchpad or Applications) while it's already running
+    /// opens its menu in the top bar, since Nook has no window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        statusMenu?.showMenu()
+        return false
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         Analytics.shared.stop()
     }
@@ -16,6 +23,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.start()
         NewYearCelebration.shared.start()
         LoginItem.turnOnFirstTime()
+        // The very first time, open the menu so new people see where Nook lives.
+        if !UserDefaults.standard.bool(forKey: "menuShownOnce") {
+            UserDefaults.standard.set(true, forKey: "menuShownOnce")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.statusMenu?.showMenu() }
+        }
         statusMenu = StatusMenuController(overlay: overlay)
         watchDeleteKey()
     }
