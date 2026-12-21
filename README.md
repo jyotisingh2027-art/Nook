@@ -45,11 +45,11 @@ Nook sends anonymous usage counts to [TelemetryDeck](https://telemetrydeck.com),
 
 Each Mac gets a random ID the first time Nook runs, hashed before it's sent. Nook never sends names, emails, file names, your own photos, screen contents or anything you type.
 
-To turn it off, untick **Share Anonymous Usage Stats** in the Nook menu.
+To turn it off, untick **Settings → Help Improve Nook** in the Nook menu.
 
 ## Getting Nook back after quitting
 
-Nook lives in your menu bar. If you quit it, open it again from Spotlight (Command-Space, type Nook), Launchpad or your Applications folder. The first time Nook runs from Applications it turns on **Open Nook at Login**, so it also starts by itself when you log in; untick that in the menu if you prefer.
+Nook lives in your menu bar. If you quit it, open it again from Spotlight (Command-Space, type Nook), Launchpad or your Applications folder. The first time Nook runs from Applications it turns on **Settings → Open Nook When My Mac Starts**, so it also starts by itself when you log in; untick that in the menu if you prefer.
 
 ## New Year fireworks
 

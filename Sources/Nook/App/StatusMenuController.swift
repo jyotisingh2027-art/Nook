@@ -309,16 +309,21 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(pause)
 
         menu.addItem(.separator())
-        let stats = NSMenuItem(title: "Share Anonymous Usage Stats", action: #selector(toggleAnalytics), keyEquivalent: "")
-        stats.target = self
-        stats.state = Analytics.shared.isEnabled ? .on : .off
-        stats.toolTip = "Sends anonymous counts (like \"a game was played\") to help improve Nook. No names, files or screen contents."
-        menu.addItem(stats)
-        let login = NSMenuItem(title: "Open Nook at Login", action: #selector(toggleLoginItem), keyEquivalent: "")
+        // Rarely needed switches live in a small Settings submenu, out of the way.
+        let settings = NSMenu()
+        let login = NSMenuItem(title: "Open Nook When My Mac Starts", action: #selector(toggleLoginItem), keyEquivalent: "")
         login.target = self
         login.state = LoginItem.isOn ? .on : .off
-        login.toolTip = "Start Nook automatically when you log in to your Mac."
-        menu.addItem(login)
+        settings.addItem(login)
+        let stats = NSMenuItem(title: "Help Improve Nook", action: #selector(toggleAnalytics), keyEquivalent: "")
+        stats.target = self
+        stats.state = Analytics.shared.isEnabled ? .on : .off
+        stats.toolTip = "Sends anonymous counts (like \"a game was played\"). No names, files or screen contents."
+        settings.addItem(stats)
+        let settingsItem = NSMenuItem(title: "Settings", action: nil, keyEquivalent: "")
+        settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
+        settingsItem.submenu = settings
+        menu.addItem(settingsItem)
         let quit = NSMenuItem(title: "Quit Nook", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
