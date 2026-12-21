@@ -34,22 +34,38 @@ final class DecorationStore: ObservableObject {
     /// while you try options; a new kind of decoration starts at the side of the screen.
     func showPreview(_ draft: PlacedDecoration) {
         var d = draft
-        if let p = preview, p.kind == draft.kind {
-            d.id = p.id; d.x = p.x; d.y = p.y; d.x2 = p.x2; d.y2 = p.y2
-            if draft.bends == nil, p.bends != nil, draft.sag == p.sag { d.bends = p.bends }
-        } else {
-            let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-            d.x = vf.maxX - 240; d.y = vf.minY + 12
-            if draft.kind == .lights {
-                d.x = vf.maxX - 620; d.y = vf.maxY - 150
-                d.x2 = vf.maxX - 160; d.y2 = vf.maxY - 150
-            } else if ([.wreath, .bells, .star, .ornament, .mistletoe] as [DecorationKind]).contains(draft.kind) {
-                d.y = vf.midY + 120
-            }
-        }
+        if let p = preview, p.kind == draft.kind { d.id = p.id }
+        placeBesideMenus(&d)
+        if let p = preview, p.kind == draft.kind, draft.bends == nil, p.bends != nil, draft.sag == p.sag,
+           p.x == d.x, p.x2 == d.x2 { d.bends = p.bends }
         guard d != preview else { return }
         preview = d
         notify()
+    }
+
+    /// Puts the preview in the clear part of the screen beside the open menus (they open from
+    /// the menu bar and can cover most of one side), so you can watch it change as you choose.
+    private func placeBesideMenus(_ d: inout PlacedDecoration) {
+        let screen = NSScreen.main ?? NSScreen.screens[0]
+        let vf = screen.visibleFrame
+        let menus = NSApp.windows.filter { $0.isVisible && $0.level.rawValue >= NSWindow.Level.popUpMenu.rawValue && $0.screen == screen }
+        let covered = menus.map(\.frame).reduce(NSRect.null) { $0.union($1) }
+        // The wider of the two clear strips, left or right of the menus.
+        var strip = vf
+        if !covered.isNull {
+            let left = NSRect(x: vf.minX, y: vf.minY, width: max(0, covered.minX - vf.minX), height: vf.height)
+            let right = NSRect(x: covered.maxX, y: vf.minY, width: max(0, vf.maxX - covered.maxX), height: vf.height)
+            strip = left.width >= right.width ? left : right
+            if strip.width < 160 { strip = NSRect(x: vf.minX, y: vf.minY, width: 320, height: vf.height) }
+        }
+        d.x = strip.midX; d.y = vf.minY + 12
+        if d.kind == .lights {
+            let half = min(260, strip.width / 2 - 30)
+            d.x = strip.midX - half; d.x2 = strip.midX + half
+            d.y = vf.midY + 60; d.y2 = d.y
+        } else if ([.wreath, .bells, .star, .ornament, .mistletoe] as [DecorationKind]).contains(d.kind) {
+            d.y = vf.midY
+        }
     }
 
     func clearPreview() {

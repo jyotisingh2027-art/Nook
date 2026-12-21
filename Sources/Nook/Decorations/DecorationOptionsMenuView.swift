@@ -244,7 +244,8 @@ private final class OptionsContent: NSView {
     /// As soon as the options appear, the decoration appears on the desktop too.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window != nil { updateDesktopPreview() }
+        // Wait a moment so this menu is on screen, then show the preview beside it.
+        if window != nil { DispatchQueue.main.async { [weak self] in self?.updateDesktopPreview() } }
     }
 
     /// The desktop shows the choice under the mouse while hovering, and the chosen options otherwise.
