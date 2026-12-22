@@ -323,19 +323,19 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         // Rarely needed switches live in a small Settings submenu, out of the way.
-        let settings = NSMenu()
+        let settingsMenu = NSMenu()
         let login = NSMenuItem(title: "Open Nook When My Mac Starts", action: #selector(toggleLoginItem), keyEquivalent: "")
         login.target = self
         login.state = LoginItem.isOn ? .on : .off
-        settings.addItem(login)
+        settingsMenu.addItem(login)
         let stats = NSMenuItem(title: "Help Improve Nook", action: #selector(toggleAnalytics), keyEquivalent: "")
         stats.target = self
         stats.state = Analytics.shared.isEnabled ? .on : .off
         stats.toolTip = "Sends anonymous counts (like \"a game was played\"). No names, files or screen contents."
-        settings.addItem(stats)
+        settingsMenu.addItem(stats)
         let settingsItem = NSMenuItem(title: "Settings", action: nil, keyEquivalent: "")
         settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
-        settingsItem.submenu = settings
+        settingsItem.submenu = settingsMenu
         menu.addItem(settingsItem)
         let quit = NSMenuItem(title: "Quit Nook", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
