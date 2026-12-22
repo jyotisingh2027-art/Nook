@@ -314,6 +314,14 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(pause)
 
         menu.addItem(.separator())
+        let help = NSMenuItem(title: "Help", action: #selector(openHelp), keyEquivalent: "")
+        help.target = self
+        menu.addItem(help)
+        let feedback = NSMenuItem(title: "Share Feedback", action: #selector(openFeedback), keyEquivalent: "")
+        feedback.target = self
+        menu.addItem(feedback)
+        menu.addItem(.separator())
+
         // Rarely needed switches live in a small Settings submenu, out of the way.
         let settings = NSMenu()
         let login = NSMenuItem(title: "Open Nook When My Mac Starts", action: #selector(toggleLoginItem), keyEquivalent: "")
@@ -428,6 +436,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func toggleAnalytics() { Analytics.shared.isEnabled.toggle() }
 
     @objc private func togglePause() { Settings.shared.isPaused.toggle() }
+
+    @objc private func openHelp() { Links.openHelp() }
+    @objc private func openFeedback() { Links.openFeedback() }
 
     @objc private func toggleLoginItem() { LoginItem.set(!LoginItem.isOn) }
 
