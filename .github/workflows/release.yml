@@ -19,8 +19,6 @@ jobs:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Build Nook.dmg
         run: ./scripts/make-dmg.sh
@@ -43,5 +41,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/Nook.dmg --clobber
           else
-            gh release create "$TAG" dist/Nook.dmg --title "Nook $VERSION" --notes-file notes.md
+            gh release create "$TAG" dist/Nook.dmg --target "$GITHUB_SHA" --title "Nook $VERSION" --notes-file notes.md
           fi
