@@ -18,7 +18,7 @@ A cozy desktop overlay for macOS. Seasonal weather and little toys live on top o
 - Each game shows a short How to play card the first time you play it (the game waits until you close it); after that, the ⓘ button beside the hearts opens it any time
 - Light on battery: it pauses for full-screen apps and when the screen sleeps, and shows fewer flakes on battery
 
-Free, with no accounts and no tracking. Everything stays on your Mac.
+Free, with no accounts. Your photos, decorations and settings stay on your Mac; Nook only sends [anonymous usage counts](#anonymous-usage-stats).
 
 ## Build it yourself
 
