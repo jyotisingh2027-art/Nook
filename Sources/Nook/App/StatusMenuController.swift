@@ -322,16 +322,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(feedback)
         menu.addItem(.separator())
 
-        // Rarely needed switches live in a small Settings submenu, out of the way.
-        let settingsMenu = NSMenu()
-        let login = NSMenuItem(title: "Open Nook When My Mac Starts", action: #selector(toggleLoginItem), keyEquivalent: "")
-        login.target = self
-        login.state = LoginItem.isOn ? .on : .off
-        settingsMenu.addItem(login)
-        let settingsItem = NSMenuItem(title: "Settings", action: nil, keyEquivalent: "")
-        settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
-        settingsItem.submenu = settingsMenu
-        menu.addItem(settingsItem)
         let quit = NSMenuItem(title: "Quit Nook", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -434,7 +424,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func openHelp() { Links.openHelp() }
     @objc private func openFeedback() { Links.openFeedback() }
 
-    @objc private func toggleLoginItem() { LoginItem.set(!LoginItem.isOn) }
 
     /// Before quitting, tell people how to get Nook back (until they tick "Don't show this again").
     @objc private func quit() {

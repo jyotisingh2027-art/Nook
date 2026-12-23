@@ -49,7 +49,7 @@ See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
 
 ## Getting Nook back after quitting
 
-Nook lives in your menu bar. If you quit it, open it again from Spotlight (Command-Space, type Nook), Launchpad or your Applications folder. The first time Nook runs from Applications it turns on **Settings → Open Nook When My Mac Starts**, so it also starts by itself when you log in; untick that in the menu if you prefer.
+Nook lives in your menu bar. If you quit it, open it again from Spotlight (Command-Space, type Nook), Launchpad or your Applications folder. The first time Nook runs from Applications it sets itself to open when you log in, so it also starts by itself after a restart. To stop that, remove Nook under System Settings → General → Login Items.
 
 ## New Year fireworks
 
