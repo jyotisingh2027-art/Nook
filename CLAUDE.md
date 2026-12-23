@@ -37,5 +37,5 @@ Nook is a free macOS menu-bar app (Swift + SpriteKit, Swift Package, no Xcode pr
 ## Still to do
 
 - Website on Lovable (download button → link above, privacy page from PRIVACY.md, Microsoft Clarity snippet).
-- Fill `App/Links.swift` with the website FAQ URL and the Google Form URL.
+- Fill `App/Links.swift` with the website FAQ URL (feedback form is done: https://forms.gle/mb5Vp7p1yrdxLLKr9, made by `scripts/feedback-form.gs`).
 - Soft launch to friends; big launch in early January with the New Year fireworks.
