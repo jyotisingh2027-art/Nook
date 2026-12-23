@@ -60,6 +60,6 @@ To try it before January: `defaults write app.nook.Nook newYearTest -bool YES`, 
 ## Releasing a new version
 
 1. Change `CFBundleShortVersionString` in `Resources/Info.plist` (for example to `0.2.0`).
-2. Push a matching tag: `git tag v0.2.0 && git push origin v0.2.0`.
+2. On GitHub, open **Actions → Release Nook → Run workflow**, type the version tag (for example `v0.2.0`) and click **Run workflow**. (Or push a matching tag from your Mac: `git tag v0.2.0 && git push origin v0.2.0`.)
 
 GitHub then builds Nook.dmg on its own Mac and publishes the release by itself (see the Actions tab). The download link always points at the newest one: https://github.com/jyotisingh2027-art/Nook/releases/latest/download/Nook.dmg
