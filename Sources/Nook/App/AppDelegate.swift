@@ -36,6 +36,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func watchDeleteKey() {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let deleteKeys: Set<UInt16> = [51, 117]
+            // In the Photo Booth, Delete removes the selected sticker instead.
+            if deleteKeys.contains(event.keyCode), let booth = PhotoBoothController.shared.window,
+               NSApp.keyWindow === booth, !(booth.firstResponder is NSText) {
+                return PhotoBoothController.shared.deleteSelected() ? nil : event
+            }
             guard deleteKeys.contains(event.keyCode),
                   let id = DecorationStore.shared.selectedID,
                   !(NSApp.keyWindow?.firstResponder is NSText) else { return event }

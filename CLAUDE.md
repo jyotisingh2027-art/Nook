@@ -17,6 +17,7 @@ Nook is a free macOS menu-bar app (Swift + SpriteKit, Swift Package, no Xcode pr
 - `Seasons/Winter/`: WinterScene, snow piles, WinterVisitors (snow plough with fountain spray emitters, shoveller, reindeer, bunnies), WinterFog, NewYear (fireworks).
 - `Decorations/`: model, store (hit testing, selection box with resize corners and rotate handle, live preview while choosing options in the menu), layer, renderer, options side panel in the menu.
 - `Modes/`: Catch the Gift, Snowball Fight, Ski Run (own window), GameHUD, GameIntro (first-time how-to cards), GameOver.
+- `PhotoBooth/`: Photo Booth window (cabin you click into → layout → camera with countdown, filters and optional snow → pick favourites → frame colour, stickers, pen → download PNG strip or GIF to ~/Downloads). Camera runs only on the camera screen; closing the window forgets undownloaded photos. Dev preview: `Nook --render-photobooth <folder>`.
 - `Wallpapers/`: library (built-ins from Resources/Wallpapers/catalog.json, user uploads deduplicated against built-ins), manager (click to try on the desktop, Apply to keep), picker.
 
 ## Decisions the owner made
@@ -30,7 +31,7 @@ Nook is a free macOS menu-bar app (Swift + SpriteKit, Swift Package, no Xcode pr
 ## Analytics (TelemetryDeck)
 
 - App ID `06ECDFA6-A79E-4CA9-95AF-D58E851EF83B`, namespace `com.jyotistudio`, Ingest API v2 (no SDK). Hashed random install ID; never personal data.
-- Signals: Nook.firstLaunch, Nook.launched, Nook.stillRunning (30 min), Nook.quit, Nook.ahaMoment (via wallpaper/decoration/game, once), Game.started/Game.ended, Wallpaper.applied/uploaded, Decoration.added/removed, Setting.*, NewYear.fireworks, Menu.help/feedback.
+- Signals: Nook.firstLaunch, Nook.launched, Nook.stillRunning (30 min), Nook.quit, Nook.ahaMoment (via wallpaper/decoration/game, once), Game.started/Game.ended, Wallpaper.applied/uploaded, Decoration.added/removed, Setting.*, NewYear.fireworks, Menu.help/feedback, PhotoBooth.opened, PhotoBooth.saved (kind photo/gif, layout, filter).
 - isTestMode is true for builds not in /Applications, or with `defaults write app.nook.Nook analyticsTestMode -bool YES` (her own Mac).
 - Dashboard "Nook Adoption": Adoption funnel (firstLaunch → ahaMoment → Game.started) and Daily users.
 

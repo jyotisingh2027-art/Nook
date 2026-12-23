@@ -4,7 +4,7 @@ The text for the website's Help page. The Nook menu's **Help** item will open it
 
 ## Prompt to paste into Lovable
 
-> Add a new page at /help called "Nook Help". Use the same look as the rest of the site. At the top, put a search box that filters the questions as you type. Under it, show the sections below as headings, with each question as a collapsible row (click to open, click again to close). Give each section an anchor link (#getting-started, #snow, #visitors, #decorations, #wallpapers, #games, #fireworks, #mac, #privacy, #trouble). At the bottom, add a "Still stuck?" box with a "Send us feedback" button that opens https://forms.gle/mb5Vp7p1yrdxLLKr9 in a new tab. Add "Help" to the site's top menu and footer. Use this text exactly:
+> Add a new page at /help called "Nook Help". Use the same look as the rest of the site. At the top, put a search box that filters the questions as you type. Under it, show the sections below as headings, with each question as a collapsible row (click to open, click again to close). Give each section an anchor link (#getting-started, #snow, #visitors, #decorations, #wallpapers, #games, #photobooth, #fireworks, #mac, #privacy, #trouble). At the bottom, add a "Still stuck?" box with a "Send us feedback" button that opens https://forms.gle/mb5Vp7p1yrdxLLKr9 in a new tab. Add "Help" to the site's top menu and footer. Use this text exactly:
 >
 > (paste everything from "Getting started" down)
 
@@ -102,6 +102,23 @@ Race down a snowy mountain in its own window. Steer with the mouse or the arrow 
 
 **How do I pause or stop a game?**
 Open the Nook menu and choose Pause Game or End Game. For Ski Run, press Esc or use Pause Ski Run and End Ski Run in the menu.
+
+## Photo Booth {#photobooth}
+
+**How do I use the Photo Booth?**
+Click the eyes in the menu bar and choose Photo Booth. Click the curtain on the little cabin to step inside, choose a layout, then press Start. Each photo has a 3-second countdown. The booth takes a few extra photos so you can pick your favourites.
+
+**Can I retake a photo?**
+Yes. On the picking screen, choose Take one more for an extra photo, delete one you don't like with the bin icon, or choose Retake all to start again.
+
+**How do I decorate and download my strip?**
+Pick a frame colour and a filter, add stickers (drag them where you like) or draw with the pen. Then click Download photo, or Download moving GIF. Your photos are saved in your Downloads folder.
+
+**Why does Nook ask to use my camera and my Downloads folder?**
+The camera is only used while you're on the Photo Booth's camera screen, and its green light goes out when you leave. Nook needs the Downloads folder to save your photos there. Your photos never leave your Mac.
+
+**I said no to the camera by mistake.**
+Go to System Settings → Privacy & Security → Camera and turn on Nook, then open the Photo Booth again.
 
 ## New Year fireworks {#fireworks}
 

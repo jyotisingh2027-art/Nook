@@ -124,6 +124,13 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         gameItem.submenu = gameMenu
         winter.addItem(gameItem)
 
+        // Photo Booth opens in its own window.
+        let booth = NSMenuItem(title: "Photo Booth", action: #selector(openPhotoBooth), keyEquivalent: "")
+        booth.target = self
+        booth.image = NSImage(systemSymbolName: "camera.fill", accessibilityDescription: nil)
+        booth.toolTip = "Take photo strips with your camera, decorate them and download them."
+        winter.addItem(booth)
+
         // Catch the Gift score
         if settings.mode == .catchGift {
             let stats = GiftStats.shared
@@ -397,6 +404,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         Analytics.shared.send("Game.started", ["game": "skiRun"])
         Analytics.shared.reachedAha(via: "game")
     }
+    @objc private func openPhotoBooth() { PhotoBoothController.shared.show() }
     @objc private func toggleSkiPause() { SkiRunController.shared.togglePause() }
     @objc private func endSkiRun() { SkiRunController.shared.endRun() }
 

@@ -36,6 +36,11 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-move"), i + 1 < Comman
     exit(0)
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--render-photobooth"), i + 1 < CommandLine.arguments.count {
+    PhotoBoothPreview.render(to: CommandLine.arguments[i + 1])
+    exit(0)
+}
+
 let app = NSApplication.shared
 let appDelegate = AppDelegate()
 app.delegate = appDelegate

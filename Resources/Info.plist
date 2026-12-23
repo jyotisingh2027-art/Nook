@@ -22,6 +22,10 @@
     <string>13.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSCameraUsageDescription</key>
+    <string>Nook uses your camera only for the Photo Booth. Your photos stay on your Mac.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Nook saves your Photo Booth pictures to your Downloads folder.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
