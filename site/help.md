@@ -1,0 +1,139 @@
+# Nook help page
+
+The text for the website's Help page. The Nook menu's **Help** item will open it.
+
+## Prompt to paste into Lovable
+
+> Add a new page at /help called "Nook Help". Use the same look as the rest of the site. At the top, put a search box that filters the questions as you type. Under it, show the sections below as headings, with each question as a collapsible row (click to open, click again to close). Give each section an anchor link (#getting-started, #snow, #visitors, #decorations, #wallpapers, #games, #fireworks, #mac, #privacy, #trouble). At the bottom, add a "Still stuck?" box with a "Send us feedback" button that opens https://forms.gle/mb5Vp7p1yrdxLLKr9 in a new tab. Add "Help" to the site's top menu and footer. Use this text exactly:
+>
+> (paste everything from "Getting started" down)
+
+---
+
+## Getting started
+
+**How do I install Nook?**
+Download Nook.dmg from this website and open it. Drag the Nook icon into your Applications folder.
+
+**Nook won't open the first time. What do I do?**
+Nook is made by one independent developer and isn't registered with Apple yet, so macOS asks you to confirm the first time. In Applications, right-click Nook, choose Open, then click Open again. If it still won't open, go to System Settings → Privacy & Security, scroll down and click Open Anyway next to Nook. You only need to do this once.
+
+**Where is Nook after I open it?**
+Nook lives in your menu bar at the top of the screen. Look for two round eyes near the clock. Click them to open the Nook menu. When the snow is paused, the eyes are closed.
+
+**I quit Nook. How do I get it back?**
+Press Command-Space, type Nook and press Return. You can also open it from Launchpad or your Applications folder.
+
+**Does Nook start by itself when I turn on my Mac?**
+Yes. The first time you open Nook from Applications, it sets itself to open when you log in. To stop that, go to System Settings → General → Login Items and remove Nook.
+
+## Snow and weather {#snow}
+
+**How do I pause the snow?**
+Click the eyes in the menu bar and choose Pause Snow. Choose Resume Snow to bring it back. Your decorations and settings stay put.
+
+**Can I have more or less snow?**
+Yes. Choose Snow Amount in the menu and pick the level you like.
+
+**What is Fog?**
+Soft mist that drifts slowly across the bottom of your desktop and clears around your windows. Choose Fog in the menu and pick Off, Low, Medium or High.
+
+**How do I clear the snow off my windows?**
+Choose Brush Snow Off Windows. You can also just move a window quickly: its snow flies off.
+
+**The snow on my Dock doesn't cover the whole Dock.**
+Choose Fit Dock Snow Exactly… in the menu and follow the steps. macOS will ask you to turn on Nook under System Settings → Privacy & Security → Accessibility. Nook only uses this to measure the width of your Dock, nothing else. Without it, Nook makes a good guess.
+
+**Will the snow get in the way of my work?**
+No. Clicks go straight through the snow to your apps, and snow never falls inside your open windows. Only decorations and games respond to your mouse.
+
+## Winter visitors {#visitors}
+
+**Who are the visitors?**
+Reindeer and bunnies wander by now and then. When snow piles up, a snow clearer comes to tidy it: a person with a shovel or a little snow plough.
+
+**How do I turn visitors off?**
+Click Winter Visitors in the menu to switch them off or on.
+
+## Decorations {#decorations}
+
+**How do I add a decoration?**
+Open Decorations in the menu. Hover over one, such as a Christmas tree or snowman, to see its styles as pictures. Pick what you like, then click Add to Desktop.
+
+**How do I move, resize or turn a decoration?**
+Click it to select it. Drag it to move it, drag a corner to resize it, and use the round handle to turn it.
+
+**How do I remove a decoration?**
+Click it, then click the red ✕ on its corner. You can also press Delete, or right-click it and choose Remove. To clear everything at once, choose Remove All Decorations….
+
+**How do I hide decorations for a while?**
+Choose Hide Decorations. Choose it again to bring them back.
+
+**How do I unlock the surprise decorations?**
+Play Catch the Gift. Catching gifts unlocks extras like a cocoa mug, a penguin and a gingerbread house.
+
+## Wallpapers {#wallpapers}
+
+**How do I change my wallpaper?**
+Choose Wallpaper → Choose Wallpaper…. Click any picture to try it on your desktop, then click Apply to keep it.
+
+**Can I use my own photo or video?**
+Yes. Choose Wallpaper → Upload My Own Wallpaper… and pick a photo or video from your Mac.
+
+**How do I get my old wallpaper back?**
+Choose Wallpaper → Restore My Original Wallpaper.
+
+**I quit Nook and the wallpaper is still there. Is that normal?**
+Yes. Nook sets your Mac's real desktop picture, so it stays after Nook closes. Restore your original one from the menu any time.
+
+## Games {#games}
+
+**How do I play?**
+Choose Play Game in the menu and pick a game. The first time, a short How to play card explains it. After that, click the ⓘ next to the hearts to see it again.
+
+**Catch the Gift**
+Gifts, cookies, candy canes and other treats fall from the sky. Click them before they land. Stockings are worth 2 points and the golden star 5. You have 3 lives: you lose one when a gift lands or a yeti steals it. Click a yeti to chase it off.
+
+**Snowball Fight**
+Snowmen pop up on your windows and the Dock and throw snowballs at you. Click a snowman to throw one back, or click an incoming snowball to swat it away. Hold Option and click to throw anywhere. You have 5 lives.
+
+**Ski Run**
+Race down a snowy mountain in its own window. Steer with the mouse or the arrow keys, press Space to hop, and press Esc to pause. Dodge trees and rocks, go through the gates and stay ahead of the yeti.
+
+**How do I pause or stop a game?**
+Open the Nook menu and choose Pause Game or End Game. For Ski Run, press Esc or use Pause Ski Run and End Ski Run in the menu.
+
+## New Year fireworks {#fireworks}
+
+**When do the fireworks happen?**
+All through January, the first time you're at your Mac with Nook running, fireworks fill your desktop for about 15 seconds. They play once a year. Choose Replay New Year Fireworks in the menu to watch them again.
+
+## Your Mac {#mac}
+
+**Which Macs does Nook work on?**
+Macs running macOS 13 Ventura or later, both Apple silicon and Intel.
+
+**Will Nook slow down my Mac or drain my battery?**
+Nook is light enough to leave running. It pauses itself when you use a full-screen app or your screen goes to sleep, and shows less snow when you're on battery.
+
+**How do I uninstall Nook?**
+Quit Nook from the menu, then drag it from Applications to the Bin.
+
+## Privacy {#privacy}
+
+**Is Nook free?**
+Yes. No trial, no sign-up, no ads.
+
+**What does Nook know about me?**
+Only where your windows are on screen, so snow can land on them. It never looks inside them. Nook sends anonymous counts, like "a game was played", to help improve it. It never sends your name, email, files or what's on your screen. See our Privacy page for details.
+
+## Something not working? {#trouble}
+
+**I can't see the eyes in my menu bar.**
+Your menu bar may be full. Try closing other menu bar apps, or quit and reopen Nook. On Macs with a camera notch, icons hidden behind the notch can't be seen.
+
+**The snow stopped.**
+Check whether the eyes are closed: if they are, choose Resume Snow. Nook also pauses during full-screen apps.
+
+**Still stuck?**
+Tell us what happened using the feedback form. We read every message.
