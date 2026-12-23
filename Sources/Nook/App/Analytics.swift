@@ -42,6 +42,13 @@ final class Analytics {
         return SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
     }()
 
+    /// The developer's own use isn't counted as a real user. Signals are marked as test when Nook
+    /// runs from a build folder (not Applications), or on a Mac set up as a test Mac with:
+    ///     defaults write app.nook.Nook analyticsTestMode -bool YES
+    private lazy var isTestMode: Bool = {
+        defaults.bool(forKey: "analyticsTestMode") || !Bundle.main.bundlePath.hasPrefix("/Applications")
+    }()
+
     // MARK: - Lifecycle
 
     func start() {
@@ -86,6 +93,7 @@ final class Analytics {
             "clientUser": clientUser,
             "sessionID": sessionID,
             "type": type,
+            "isTestMode": isTestMode,   // test signals are kept out of the real numbers
             "payload": payload,
         ]
         let enqueue = { self.queue.append(signal) }
