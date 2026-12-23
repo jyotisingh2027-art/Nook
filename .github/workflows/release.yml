@@ -1,0 +1,47 @@
+# Builds Nook.dmg on GitHub's own Mac and publishes it as a release.
+# It runs whenever a version tag like v0.1.0 is pushed, or by hand from the Actions tab.
+name: Release Nook
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to release, e.g. v0.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Build Nook.dmg
+        run: ./scripts/make-dmg.sh
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)
+          cat > notes.md <<'NOTES'
+          A winter that lives on your Mac.
+
+          **Install:** download Nook.dmg below, open it, and drag Nook into Applications.
+
+          **First time opening:** macOS will say it can't check Nook, because Nook isn't registered with Apple yet. Try to open Nook once, then go to System Settings → Privacy & Security, scroll down and click **Open Anyway** next to Nook.
+
+          Requires macOS 13 Ventura or later.
+          NOTES
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/Nook.dmg --clobber
+          else
+            gh release create "$TAG" dist/Nook.dmg --title "Nook $VERSION" --notes-file notes.md
+          fi

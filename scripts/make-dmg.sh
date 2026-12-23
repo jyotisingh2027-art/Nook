@@ -51,7 +51,8 @@ cp "$APP/Contents/Resources/AppIcon.icns" "$MOUNT/.VolumeIcon.icns"
 xattr -wx com.apple.FinderInfo "0000000000000000040000000000000000000000000000000000000000000000" "$MOUNT"
 
 echo "Laying out the install window (macOS may ask to let Terminal control Finder: click OK)…"
-osascript <<APPLESCRIPT
+LAYOUT_SCRIPT="$WORK/layout.applescript"
+cat > "$LAYOUT_SCRIPT" <<APPLESCRIPT
 tell application "Finder"
     tell disk "$(basename "$MOUNT")"
         open
@@ -72,6 +73,10 @@ tell application "Finder"
     end tell
 end tell
 APPLESCRIPT
+osascript "$LAYOUT_SCRIPT" & LAYOUT_PID=$!
+( sleep 60; kill "$LAYOUT_PID" 2>/dev/null ) & WATCH_PID=$!
+if wait "$LAYOUT_PID"; then kill "$WATCH_PID" 2>/dev/null || true
+else echo "Couldn't arrange the window with Finder; the installer works, just without the custom layout."; fi
 
 sync
 hdiutil detach "$MOUNT" -quiet || hdiutil detach "$MOUNT" -force -quiet
@@ -87,4 +92,4 @@ osascript -l JavaScript -e 'ObjC.import("AppKit");
 
 echo ""
 echo "Done: dist/Nook.dmg ($(du -h dist/Nook.dmg | cut -f1)), version $VERSION"
-open dist/Nook.dmg
+[ -z "${CI:-}" ] && open dist/Nook.dmg || true

@@ -56,3 +56,10 @@ Nook lives in your menu bar. If you quit it, open it again from Spotlight (Comma
 All of January, the first time you're at your Mac with Nook running (you unlock or wake it, open Nook, or are using it at midnight on New Year's Eve), fireworks fill the desktop for about 15 seconds with "Happy New Year". It plays once per Mac per year, never while the screen is locked or a game is on. People who download Nook in January see it on their first day. Watch it again with **Replay New Year Fireworks** in the menu.
 
 To try it before January: `defaults write app.nook.Nook newYearTest -bool YES`, then quit and reopen Nook. To see it again: `defaults delete app.nook.Nook newYearShownFor`. To stop testing: `defaults delete app.nook.Nook newYearTest`.
+
+## Releasing a new version
+
+1. Change `CFBundleShortVersionString` in `Resources/Info.plist` (for example to `0.2.0`).
+2. Push a matching tag: `git tag v0.2.0 && git push origin v0.2.0`.
+
+GitHub then builds Nook.dmg on its own Mac and publishes the release by itself (see the Actions tab). The download link always points at the newest one: https://github.com/jyotisingh2027-art/Nook/releases/latest/download/Nook.dmg
