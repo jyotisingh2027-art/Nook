@@ -45,7 +45,7 @@ Nook sends anonymous usage counts to [TelemetryDeck](https://telemetrydeck.com),
 
 Each Mac gets a random ID the first time Nook runs, hashed before it's sent. Nook never sends names, emails, file names, your own photos, screen contents or anything you type.
 
-To turn it off, untick **Settings → Help Improve Nook** in the Nook menu.
+See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
 
 ## Getting Nook back after quitting
 

@@ -328,11 +328,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         login.target = self
         login.state = LoginItem.isOn ? .on : .off
         settingsMenu.addItem(login)
-        let stats = NSMenuItem(title: "Help Improve Nook", action: #selector(toggleAnalytics), keyEquivalent: "")
-        stats.target = self
-        stats.state = Analytics.shared.isEnabled ? .on : .off
-        stats.toolTip = "Sends anonymous counts (like \"a game was played\"). No names, files or screen contents."
-        settingsMenu.addItem(stats)
         let settingsItem = NSMenuItem(title: "Settings", action: nil, keyEquivalent: "")
         settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         settingsItem.submenu = settingsMenu
@@ -433,7 +428,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     @objc private func replayFireworks() { NewYearCelebration.shared.play(trigger: "menu") }
 
-    @objc private func toggleAnalytics() { Analytics.shared.isEnabled.toggle() }
 
     @objc private func togglePause() { Settings.shared.isPaused.toggle() }
 
