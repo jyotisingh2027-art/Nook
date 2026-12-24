@@ -8,6 +8,25 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     func showMenu() {
         statusItem.button?.performClick(nil)
     }
+
+    /// Developer preview (`Nook --render-menu <file.png>`): opens the menu for a moment and draws it to a picture.
+    static func renderMenu(to path: String) {
+        _ = NSApplication.shared
+        let me = StatusMenuController(overlay: OverlayController(season: WinterSeason()))
+        me.menu.appearance = NSAppearance(named: .aqua)
+        setbuf(stdout, nil)
+        let timer = Timer(timeInterval: 0.8, repeats: false) { _ in
+            for w in NSApp.windows where w.isVisible && w.frame.height > 200 {
+                guard let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            }
+            for i in me.menu.items { print(i.isSeparatorItem ? "---" : String(repeating: "  ", count: i.indentationLevel) + (i.image == nil ? "" : "* ") + i.title) }
+            me.menu.cancelTracking()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        me.menu.popUp(positioning: nil, at: NSPoint(x: 300, y: 850), in: nil)
+    }
     private let overlay: OverlayController
     private let menu = NSMenu()
 
@@ -76,8 +95,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(header)
         menu.addItem(.separator())
 
-        // Everything for winter is gathered here, then listed under the Winter heading below.
+        // First the things that work all year: games, photos, wallpaper and decorations.
+        // Snow, fog and the rest of winter are gathered in `winter` and listed under its heading below.
         let winter = NSMenu()
+        func icon(_ symbol: String) -> NSImage? { NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
 
         // Play Game
         let gameItem = NSMenuItem(title: "Play Game", action: nil, keyEquivalent: "")
@@ -122,19 +143,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             gameMenu.addItem(end)
         }
         gameItem.submenu = gameMenu
-        winter.addItem(gameItem)
-
-        // Photo Booth opens in its own window.
-        let booth = NSMenuItem(title: "Photo Booth", action: #selector(openPhotoBooth), keyEquivalent: "")
-        booth.target = self
-        booth.image = NSImage(systemSymbolName: "camera.fill", accessibilityDescription: nil)
-        booth.toolTip = "Take photo strips with your camera, decorate them and download them."
-        winter.addItem(booth)
-        let album = NSMenuItem(title: "Photo Album", action: #selector(openPhotoAlbum), keyEquivalent: "")
-        album.target = self
-        album.image = NSImage(systemSymbolName: "book.fill", accessibilityDescription: nil)
-        album.toolTip = "Open the book of photo strips you've kept."
-        winter.addItem(album)
+        gameItem.image = icon("gamecontroller.fill")
+        menu.addItem(gameItem)
 
         // Catch the Gift score
         if settings.mode == .catchGift {
@@ -152,7 +162,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 lines.append("Yeti: chased off \(stats.impsShooed)   ·   gifts stolen \(stats.giftsStolen)")
             }
             if settings.isPaused { lines.append("Resume the snow to keep playing") }
-            addInfo(lines, to: winter)
+            addInfo(lines, to: menu)
         }
 
         // Snowball Fight score and controls
@@ -168,8 +178,20 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 "Click an incoming snowball to swat it away."
             ]
             if settings.isPaused { lines.append("Resume the snow to keep playing") }
-            addInfo(lines, to: winter)
+            addInfo(lines, to: menu)
         }
+
+        // Photo Booth opens in its own window.
+        let booth = NSMenuItem(title: "Photo Booth", action: #selector(openPhotoBooth), keyEquivalent: "")
+        booth.target = self
+        booth.image = NSImage(systemSymbolName: "camera.fill", accessibilityDescription: nil)
+        booth.toolTip = "Take photo strips with your camera, decorate them and download them."
+        menu.addItem(booth)
+        let album = NSMenuItem(title: "Photo Album", action: #selector(openPhotoAlbum), keyEquivalent: "")
+        album.target = self
+        album.image = NSImage(systemSymbolName: "book.fill", accessibilityDescription: nil)
+        album.toolTip = "Open the book of photo strips you've kept."
+        menu.addItem(album)
 
         // Wallpaper
         let wallItem = NSMenuItem(title: "Wallpaper", action: nil, keyEquivalent: "")
@@ -186,7 +208,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         restore.isEnabled = WallpaperManager.shared.currentID != nil
         wallMenu.addItem(restore)
         wallItem.submenu = wallMenu
-        winter.addItem(wallItem)
+        wallItem.image = icon("photo.fill")
+        menu.addItem(wallItem)
 
         // Decorations
         let decoItem = NSMenuItem(title: "Decorations", action: nil, keyEquivalent: "")
@@ -237,7 +260,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         removeAll.isEnabled = !store.items.isEmpty
         decoMenu.addItem(removeAll)
         decoItem.submenu = decoMenu
-        winter.addItem(decoItem)
+        decoItem.image = icon("gift.fill")
+        menu.addItem(decoItem)
 
         // Snow amount
         let amountItem = NSMenuItem(title: "Snow Amount", action: nil, keyEquivalent: "")
@@ -250,6 +274,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             amountMenu.addItem(item)
         }
         amountItem.submenu = amountMenu
+        amountItem.image = icon("cloud.snow.fill")
         winter.addItem(amountItem)
 
         // Fog
@@ -263,11 +288,13 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             fogMenu.addItem(item)
         }
         fogItem.submenu = fogMenu
+        fogItem.image = icon("cloud.fog.fill")
         winter.addItem(fogItem)
 
         let clear = NSMenuItem(title: "Brush Snow Off Windows", action: #selector(clearSnow), keyEquivalent: "")
         clear.target = self
         clear.isEnabled = !settings.isPaused
+        clear.image = icon("wind")
         winter.addItem(clear)
 
         // Snow lines up with the Dock's edges exactly once Nook may read the Dock's size.
@@ -275,12 +302,14 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             let fit = NSMenuItem(title: "Fit Dock Snow Exactly…", action: #selector(fitDockSnow), keyEquivalent: "")
             fit.target = self
             fit.toolTip = "Lets Nook read the Dock's exact width (Accessibility permission), so snow covers the whole Dock."
+            fit.image = icon("dock.rectangle")
             winter.addItem(fit)
         }
 
         let visitors = NSMenuItem(title: "Winter Visitors (reindeer, bunnies, snow clearers)", action: #selector(toggleVisitors), keyEquivalent: "")
         visitors.target = self
         visitors.state = settings.visitorsOn ? .on : .off
+        visitors.image = icon("hare.fill")
         winter.addItem(visitors)
 
         // All January: watch the New Year fireworks again.
@@ -291,9 +320,13 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             winter.addItem(fireworks)
         }
 
+        let pause = NSMenuItem(title: settings.isPaused ? "Resume Snow" : "Pause Snow", action: #selector(togglePause), keyEquivalent: "")
+        pause.target = self
+        pause.image = NSImage(systemSymbolName: settings.isPaused ? "play.fill" : "pause.fill", accessibilityDescription: nil)
+        winter.addItem(pause)
 
-        // The seasons. Winter (the season that's on) shows its options right underneath, so
-        // Play Game, Wallpaper, Decorations and the rest open to the left of the menu; the
+        menu.addItem(.separator())
+        // The seasons. Winter (the season that's on) shows its options right underneath; the
         // other seasons are listed after it, greyed out until they're ready.
         for season in SeasonChoice.allCases {
             let item = NSMenuItem(title: season.isAvailable ? season.title : "\(season.title) (coming soon)",
@@ -317,13 +350,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 menu.addItem(item)
             }
         }
-
-        menu.addItem(.separator())
-        // Pausing stops the snow for whichever season is on, so it sits in the main menu.
-        let pause = NSMenuItem(title: settings.isPaused ? "Resume Snow" : "Pause Snow", action: #selector(togglePause), keyEquivalent: "")
-        pause.target = self
-        pause.image = NSImage(systemSymbolName: settings.isPaused ? "play.fill" : "pause.fill", accessibilityDescription: nil)
-        menu.addItem(pause)
 
         menu.addItem(.separator())
         let help = NSMenuItem(title: "Help", action: #selector(openHelp), keyEquivalent: "")

@@ -4,7 +4,7 @@ A cozy desktop overlay for macOS. Seasonal weather and little toys live on top o
 
 - Gentle snowfall that settles on the tops of your windows and the Dock
 - Winter fog (Off, Low, Medium or High): soft mist drifting low across the desktop, clearing away from your windows
-- The menu is organised by season: Winter holds everything (games, wallpaper, decorations, snow, fog, visitors); Spring, Summer, Monsoon and Autumn are coming soon
+- The menu starts with the all-year things (games, Photo Booth, Photo Album, wallpaper, decorations), then the seasons: Winter holds snow, fog, visitors and Pause Snow; Spring, Summer, Monsoon and Autumn are coming soon
 - Winter visitors: reindeer and bunnies wander by, and as soon as snow piles up a snow clearer comes, either a person with a shovel or a little snow plough tractor (with a flashing beacon) that drives along the Dock pushing the snow off
 - Snow fits the Dock edge to edge if you allow it: choose **Fit Dock Snow Exactly…** in the menu and turn on Nook under System Settings → Privacy & Security → Accessibility (Nook only uses this to measure the Dock). Without it, Nook estimates the Dock's width
 - Fling or resize a window and its snow flies off. Close one and its snow tumbles down

@@ -22,6 +22,7 @@ Nook is a free macOS menu-bar app (Swift + SpriteKit, Swift Package, no Xcode pr
 
 ## Decisions the owner made
 
+- Menu order: Play Game, Photo Booth, Photo Album, Wallpaper and Decorations come first and are independent of any season; only snow, fog, visitors, fireworks and Pause Snow sit under Winter.
 - Menu ends with Help, Share Feedback, Quit Nook. No Settings submenu, no usage-stats switch in the menu (tracking is disclosed in PRIVACY.md and on the website).
 - Winter app, not a Christmas app; KoiArt (koiart.app) is the closest competitor: don't copy its look or copy.
 - Keep answers short and in plain language; explain jargon.
