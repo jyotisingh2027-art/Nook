@@ -1,204 +1,24 @@
 import AppKit
 import CoreImage
 import SwiftUI
+import UniformTypeIdentifiers
 
-// MARK: - Choices
-
-enum BoothLayout: String, CaseIterable, Identifiable {
-    case single, strip3, strip4, square4, grid6
-    var id: String { rawValue }
-
-    var count: Int {
-        switch self {
-        case .single: return 1
-        case .strip3: return 3
-        case .strip4, .square4: return 4
-        case .grid6: return 6
-        }
-    }
-    var columns: Int { (self == .square4 || self == .grid6) ? 2 : 1 }
-    var rows: Int { count / columns }
-
-    var title: String {
-        switch self {
-        case .single: return "1 photo"
-        case .strip3: return "3 in a strip"
-        case .strip4: return "4 in a strip"
-        case .square4: return "4 in a square"
-        case .grid6: return "6 in a grid"
-        }
-    }
-
-    /// How many shots the booth takes: a few spares, so you can pick your favourites.
-    var shots: Int {
-        switch self {
-        case .single: return 4
-        case .strip3: return 5
-        case .strip4, .square4: return 6
-        case .grid6: return 8
-        }
-    }
-}
-
-enum BoothFilter: String, CaseIterable, Identifiable {
-    case natural, softGlow, mono, warmFilm, coolWinter
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .natural: return "Natural"
-        case .softGlow: return "Soft glow"
-        case .mono: return "Black & white"
-        case .warmFilm: return "Warm film"
-        case .coolWinter: return "Cool winter"
-        }
-    }
-
-    func apply(_ image: CIImage) -> CIImage {
-        let extent = image.extent
-        switch self {
-        case .natural:
-            return image
-        case .softGlow:
-            // The bright, smooth look of Korean photo booths.
-            let soft = image.applyingFilter("CIColorControls", parameters: [
-                kCIInputSaturationKey: 0.9, kCIInputBrightnessKey: 0.05, kCIInputContrastKey: 0.92])
-            return soft.applyingFilter("CIBloom", parameters: [
-                kCIInputRadiusKey: 10, kCIInputIntensityKey: 0.45]).cropped(to: extent)
-        case .mono:
-            return image.applyingFilter("CIPhotoEffectMono")
-                .applyingFilter("CIColorControls", parameters: [
-                    kCIInputContrastKey: 1.12, kCIInputBrightnessKey: 0.02])
-        case .warmFilm:
-            let warm = image.applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 1.08, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: 1.0, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: 0.84, w: 0),
-                "inputBiasVector": CIVector(x: 0.03, y: 0.015, z: 0, w: 0)])
-            return warm.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0.88])
-                .applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: 0.7, kCIInputRadiusKey: 1.6])
-                .cropped(to: extent)
-        case .coolWinter:
-            return image.applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 0.93, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: 0.99, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: 1.1, w: 0),
-                "inputBiasVector": CIVector(x: 0.0, y: 0.015, z: 0.045, w: 0)])
-                .applyingFilter("CIColorControls", parameters: [kCIInputBrightnessKey: 0.02])
-        }
-    }
-}
-
-struct FrameColor: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let r: CGFloat, g: CGFloat, b: CGFloat
-    let isDark: Bool
-
-    var cgColor: CGColor { CGColor(red: r, green: g, blue: b, alpha: 1) }
-    var color: Color { Color(red: r, green: g, blue: b) }
-    /// Colour for the logo and date on this frame.
-    var inkColor: CGColor {
-        isDark ? CGColor(red: 0.98, green: 0.93, blue: 0.85, alpha: 1)
-               : CGColor(red: 0.29, green: 0.08, blue: 0.16, alpha: 1)
-    }
-
-    static let all: [FrameColor] = [
-        FrameColor(id: "cream", name: "Cream", r: 0.953, g: 0.914, b: 0.855, isDark: false),
-        FrameColor(id: "plum", name: "Plum", r: 0.17, g: 0.08, b: 0.16, isDark: true),
-        FrameColor(id: "lilac", name: "Lilac", r: 0.80, g: 0.70, b: 0.87, isDark: false),
-        FrameColor(id: "white", name: "White", r: 1, g: 1, b: 1, isDark: false),
-        FrameColor(id: "black", name: "Black", r: 0.11, g: 0.11, b: 0.105, isDark: true),
-        FrameColor(id: "pink", name: "Baby pink", r: 0.97, g: 0.83, b: 0.87, isDark: false),
-        FrameColor(id: "sky", name: "Sky blue", r: 0.81, g: 0.89, b: 0.96, isDark: false),
-        FrameColor(id: "mint", name: "Mint", r: 0.83, g: 0.93, b: 0.87, isDark: false)
-    ]
-    static var cream: FrameColor { all[0] }
-}
-
-// MARK: - Things on the strip
-
-struct BoothShot: Identifiable {
-    let id = UUID()
-    let image: CGImage   // unfiltered, 4:3, snow already in it if snow was on
-}
-
-struct BoothSticker: Identifiable {
-    let id = UUID()
-    let emoji: String
-    var x: CGFloat       // centre, in strip pixels (top-left origin)
-    var y: CGFloat
-    var size: CGFloat
-    var rotation: Double
-}
-
-struct BoothStroke: Identifiable {
-    let id = UUID()
-    var points: [CGPoint]   // strip pixels, top-left origin
-    let color: CGColor
-    let width: CGFloat
-}
-
-/// Snowflakes drifting over the live camera. Where they are depends only on the time,
-/// so the flakes you see are exactly the ones that end up in the photo.
-struct BoothSnow {
-    struct Flake { let x, y, r, speed, sway, phase: CGFloat }
-    let flakes: [Flake]
-
-    init(count: Int = 80, maxRadius: CGFloat = 0.011) {
-        flakes = (0..<count).map { _ in
-            Flake(x: .random(in: 0...1), y: .random(in: 0...1.1), r: .random(in: 0.0025...maxRadius),
-                  speed: .random(in: 0.07...0.16), sway: .random(in: 0.004...0.018), phase: .random(in: 0...6.28))
-        }
-    }
-
-    /// Each flake's centre (0...1 across and down the photo) and radius (as a share of the width).
-    func positions(at t: Double) -> [(CGPoint, CGFloat)] {
-        let time = CGFloat(t)
-        return flakes.map { f in
-            let y = (f.y + time * f.speed).truncatingRemainder(dividingBy: 1.1) - 0.05
-            let x = f.x + sin(time * 1.3 + f.phase) * f.sway
-            return (CGPoint(x: x, y: y), f.r)
-        }
-    }
-
-    /// Draws the flakes onto a photo and returns the new picture.
-    func bake(into image: CGImage, at t: Double) -> CGImage {
-        let w = image.width, h = image.height
-        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
-        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.92))
-        for (p, r) in positions(at: t) {
-            let radius = r * CGFloat(w)
-            let cx = p.x * CGFloat(w), cy = (1 - p.y) * CGFloat(h)
-            ctx.fillEllipse(in: CGRect(x: cx - radius, y: cy - radius, width: radius * 2, height: radius * 2))
-        }
-        return ctx.makeImage() ?? image
-    }
-}
-
-// MARK: - The booth
-
+/// Everything that happens on one visit to the booth.
 final class BoothModel: ObservableObject {
-    enum Stage { case cabin, layout, shooting, picking, decorating }
+    /// outside → walk in → home screen → layout → camera (or your own photos) → pick → decorate → print → keep it. Plus the album.
+    enum Stage { case outside, home, layout, shooting, picking, decorating, printing, done, album }
 
-    @Published var stage: Stage = .cabin
+    @Published private(set) var stage: Stage = .outside
     @Published var layout: BoothLayout = .strip4
-    @Published var filter: BoothFilter = .softGlow {
-        didSet { camera.filter = filter; refreshStrip() }
-    }
-    @Published var snowOn = true
+    @Published var uploading = false
+    @Published var filter: BoothFilter = .softGlow { didSet { camera.filter = filter; refreshStrip() } }
+    @Published var backdropID: String? { didSet { camera.backdrop = Backdrop.find(backdropID) } }
+    @Published var snowOn = false
     @Published private(set) var shots: [BoothShot] = []
     @Published var picked: [UUID] = [] { didSet { refreshStrip() } }
     @Published var frameColor: FrameColor = .cream { didSet { refreshStrip() } }
+    @Published var frameStyle: FrameStyle = .plain { didSet { refreshStrip() } }
     @Published var showDate = true { didSet { refreshStrip() } }
-    @Published var stickers: [BoothSticker] = []
-    @Published var strokes: [BoothStroke] = []
-    @Published var selectedSticker: UUID?
-    @Published var penOn = false { didSet { if penOn { selectedSticker = nil } } }
-    @Published var penColor = 0
     @Published private(set) var countdown: Int?
     @Published private(set) var flash = false
     @Published private(set) var isShooting = false
@@ -207,90 +27,102 @@ final class BoothModel: ObservableObject {
     /// How many photos the Start button takes next (all of them, or one more).
     @Published private(set) var nextBatch = 0
     @Published private(set) var stripImage: CGImage?
-    @Published var savedMessage: String?
+    @Published var message: String?
     @Published private(set) var lastSaved: URL?
+    @Published private(set) var inAlbum = false
+    @Published private(set) var busy = false
 
+    let board = DecorBoard(size: CGSize(width: 100, height: 100))
     let camera = BoothCamera()
     let snow = BoothSnow()
-    let snowStart = Date()
-
-    static let penColors: [CGColor] = [
-        CGColor(red: 1, green: 1, blue: 1, alpha: 1),
-        CGColor(red: 0.29, green: 0.08, blue: 0.16, alpha: 1),
-        CGColor(red: 0.93, green: 0.36, blue: 0.55, alpha: 1),
-        CGColor(red: 0.89, green: 0.22, blue: 0.22, alpha: 1),
-        CGColor(red: 0.98, green: 0.78, blue: 0.25, alpha: 1),
-        CGColor(red: 0.30, green: 0.55, blue: 0.93, alpha: 1)
-    ]
-    static let stickerChoices = ["❄️", "⛄️", "🎄", "⭐️", "✨", "💜", "🤍", "🎀",
-                                 "🧸", "☕️", "🍪", "🦌", "🐰", "🧣", "🌙", "💌", "🎁", "🕯️"]
+    let album = AlbumStore.shared
+    private(set) lazy var world = BoothWorld()
+    private var worldMade = false
 
     private var shootTask: Task<Void, Never>?
     private let ci = CIContext(options: [.cacheIntermediates: false])
-    private var filteredCache: [String: CGImage] = [:]
+    private var masks: [UUID: CIImage] = [:]
+    private var nobody: Set<UUID> = []
+    private var cache: [String: CGImage] = [:]
+    private var printed: CGImage?
 
-    init() {
-        camera.filter = filter
-    }
+    init() { camera.filter = filter }
 
     // MARK: Moving between screens
 
-    func enterBooth() { stage = .layout }
-
-    func chooseLayout(_ l: BoothLayout) {
-        layout = l
+    func walkUp() {
+        stage = .outside
+        worldMade = true
+        world.walkIn { [weak self] in self?.arrived() }
     }
+    func skipWalk() {
+        guard stage == .outside else { return }
+        world.skipWalk()
+        arrived()
+    }
+    private func arrived() { if stage == .outside { stage = .home } }
 
-    func beginShooting() {
-        resetPhotos()
-        nextBatch = layout.shots
+    func goHome() {
+        stopEverything()
+        forgetPhotos()
+        if worldMade { world.backToScreen() } else { worldMade = true; world.skipWalk() }
+        stage = .home
+    }
+    func start(uploading up: Bool) { uploading = up; filter = up ? .natural : .softGlow; stage = .layout }
+
+    func confirmLayout() {
+        if !shots.isEmpty {     // only the layout changed: keep the photos
+            picked = Array(picked.prefix(layout.count))
+            board.clear()
+            finishAdding()
+            return
+        }
+        if uploading { choosePhotos() } else { nextBatch = layout.shots; openCamera() }
+    }
+    private func openCamera() {
         stage = .shooting
+        world.setLensGlow(true)
         camera.start()
     }
-
-    func backToLayouts() {
-        cancelShooting()
-        camera.stop()
-        stage = .layout
+    func backFromCamera() {
+        stopEverything()
+        stage = shots.isEmpty ? .layout : .picking
     }
-
-    func takeOneMore() {
-        nextBatch = 1
-        stage = .shooting
-        camera.start()
-    }
-
-    func retakeAll() {
-        resetPhotos()
-        nextBatch = layout.shots
-        stage = .shooting
-        camera.start()
-    }
+    func takeOneMore() { nextBatch = 1; openCamera() }
+    func retakeAll() { forgetPhotos(); nextBatch = layout.shots; openCamera() }
+    func changeLayout() { stage = .layout }
 
     func goDecorate() {
+        guard !picked.isEmpty else { return }
         stage = .decorating
+        board.size = StripRenderer.size(for: StripRenderer.spec(for: layout))
         refreshStrip()
     }
+    func backToPicking() { board.penOn = false; stage = .picking }
 
-    func backToPicking() { stage = .picking }
+    func openAlbum() { stopEverything(); board.penOn = false; stage = .album }
+    func closeAlbum() { album.save(); goHome() }
 
-    /// Back to the start, forgetting every photo (called when the window closes too).
-    func reset(to newStage: Stage = .cabin) {
-        cancelShooting()
-        camera.stop()
-        resetPhotos()
-        stage = newStage
+    /// The window closed: camera off, photos you didn't keep are forgotten.
+    func leave() {
+        stopEverything()
+        album.save()
+        if worldMade { world.pause() }
+        forgetPhotos()
+        stage = .outside
     }
 
-    private func resetPhotos() {
-        shots = []
-        picked = []
-        stickers = []
-        strokes = []
-        selectedSticker = nil
-        penOn = false
-        savedMessage = nil
-        filteredCache = [:]
+    private func stopEverything() {
+        shootTask?.cancel(); shootTask = nil
+        isShooting = false; countdown = nil; flash = false
+        camera.stop()
+        if worldMade { world.setLensGlow(false) }
+    }
+
+    private func forgetPhotos() {
+        shots = []; picked = []; masks = [:]; nobody = []; cache = [:]
+        board.clear()
+        message = nil; lastSaved = nil; printed = nil; inAlbum = false
     }
 
     // MARK: Taking photos
@@ -301,174 +133,193 @@ final class BoothModel: ObservableObject {
         isShooting = true
         batchSize = count
         shootTask = Task { @MainActor [weak self] in
-            guard let self else { return }
             for i in 0..<count {
-                self.shotNumber = i + 1
+                self?.shotNumber = i + 1
                 for c in stride(from: 3, through: 1, by: -1) {
-                    self.countdown = c
+                    self?.countdown = c
                     try? await Task.sleep(nanoseconds: 900_000_000)
                     if Task.isCancelled { return }
                 }
+                guard let self else { return }
                 self.countdown = nil
-                self.capture()
+                if let raw = self.camera.snapshot() {
+                    self.shots.append(BoothShot(raw: raw, backdrop: self.backdropID, time: Date().timeIntervalSince(Cutout.clock), snow: self.snowOn))
+                }
                 self.flash = true
                 try? await Task.sleep(nanoseconds: 160_000_000)
                 self.flash = false
                 try? await Task.sleep(nanoseconds: 650_000_000)
                 if Task.isCancelled { return }
             }
-            self.isShooting = false
+            guard let self else { return }
+            self.stopEverything()
             self.nextBatch = 0
-            self.camera.stop()
-            // Pick the first ones for you; tap to change.
-            if self.picked.count < self.layout.count {
-                for shot in self.shots where !self.picked.contains(shot.id) && self.picked.count < self.layout.count {
-                    self.picked.append(shot.id)
-                }
-            }
-            self.stage = .picking
+            self.finishAdding()
         }
     }
 
-    private func cancelShooting() {
-        shootTask?.cancel()
-        shootTask = nil
-        isShooting = false
-        countdown = nil
-        flash = false
+    /// Your own photos from the Mac.
+    func choosePhotos() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = true
+        panel.message = "Choose up to \(max(1, 12 - shots.count)) photos"
+        panel.prompt = "Use these"
+        guard panel.runModal() == .OK else { return }
+        addPhotos(panel.urls)
+    }
+    func addPhotos(_ urls: [URL]) {
+        let images = urls.prefix(max(0, 12 - shots.count)).compactMap(Cutout.open)
+        guard !images.isEmpty else { message = "Nook couldn't open that picture. Try a JPG, PNG or HEIC."; return }
+        shots += images.map { BoothShot(raw: $0) }
+        message = nil
+        Analytics.shared.send("PhotoBooth.uploaded")
+        finishAdding()
     }
 
-    private func capture() {
-        guard var image = camera.snapshot() else { return }
-        if snowOn { image = snow.bake(into: image, at: Date().timeIntervalSince(snowStart)) }
-        shots.append(BoothShot(image: image))
+    private func finishAdding() {
+        // Pick the first ones for you; click to change.
+        for s in shots where !picked.contains(s.id) && picked.count < layout.count { picked.append(s.id) }
+        stage = .picking
+        prepareMasks()
     }
 
-    /// Developer previews only: fill the booth with ready-made photos.
-    func loadPreviewShots(_ images: [CGImage], stage: Stage) {
-        shots = images.map { BoothShot(image: $0) }
-        self.stage = stage
-        picked = shots.prefix(layout.count).map(\.id)
+    /// Cuts people out carefully, in the background, for photos that have a backdrop.
+    private func prepareMasks() {
+        let todo = shots.filter { $0.backdrop != nil && masks[$0.id] == nil && !nobody.contains($0.id) }
+        guard !todo.isEmpty else { busy = false; cache = [:]; refreshStrip(); objectWillChange.send(); return }
+        busy = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let made = todo.map { ($0.id, Cutout.fineMask(of: $0.raw)) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                for (id, m) in made { if let m { self.masks[id] = m } else { self.nobody.insert(id) } }
+                self.busy = false
+                self.cache = [:]
+                if made.contains(where: { $0.1 == nil }) { self.message = "Nook couldn't find a person in one of the photos, so it kept its own background." }
+                self.refreshStrip()
+                self.objectWillChange.send()
+            }
+        }
     }
 
-    // MARK: Picking
+    /// Changes the wall behind every photo, even after they're taken.
+    func setBackdrop(_ id: String?) {
+        backdropID = id
+        guard !shots.isEmpty else { return }
+        for i in shots.indices { shots[i].backdrop = id }
+        message = nil
+        prepareMasks()
+    }
+
+    // MARK: Drawing the photos
+
+    /// A finished photo: person, backdrop, filter and snow, at a moment in time.
+    func finished(_ s: BoothShot, plus dt: Double = 0) -> CGImage {
+        var img = CIImage(cgImage: s.raw)
+        let box = img.extent
+        if let wall = Backdrop.find(s.backdrop), let mask = masks[s.id] {
+            img = Cutout.blend(img, mask, wall.frame(at: s.time + dt))
+        }
+        let out = ci.createCGImage(filter.apply(img), from: box) ?? s.raw
+        return s.snow ? snow.bake(into: out, at: s.time + dt) : out
+    }
+    func filtered(_ s: BoothShot) -> CGImage {
+        let key = "\(s.id)-\(filter.rawValue)-\(s.backdrop ?? "")"
+        if let c = cache[key] { return c }
+        let img = finished(s)
+        cache[key] = img
+        return img
+    }
+
+    /// The picked photos. If there are fewer than the layout needs, they repeat to fill it.
+    private var strip: [BoothShot] {
+        let p = picked.compactMap { id in shots.first { $0.id == id } }
+        return p.isEmpty ? [] : (0..<layout.count).map { p[$0 % p.count] }
+    }
 
     func togglePick(_ id: UUID) {
-        if let i = picked.firstIndex(of: id) {
-            picked.remove(at: i)
-        } else if picked.count < layout.count {
-            picked.append(id)
-        } else {
-            // Full: swap out the last pick for this one.
-            picked[picked.count - 1] = id
-        }
+        if let i = picked.firstIndex(of: id) { picked.remove(at: i) }
+        else if picked.count < layout.count { picked.append(id) }
+        else { picked[picked.count - 1] = id }      // full: swap out the last one
     }
-
     func removeShot(_ id: UUID) {
         shots.removeAll { $0.id == id }
         picked.removeAll { $0 == id }
     }
 
-    func filtered(_ shot: BoothShot) -> CGImage {
-        let key = "\(shot.id)-\(filter.rawValue)"
-        if let cached = filteredCache[key] { return cached }
-        let input = CIImage(cgImage: shot.image)
-        let out = filter.apply(input)
-        let image = ci.createCGImage(out, from: input.extent) ?? shot.image
-        filteredCache[key] = image
-        return image
-    }
-
-    private var pickedImages: [CGImage] {
-        picked.compactMap { id in shots.first { $0.id == id } }.map { filtered($0) }
-    }
-
-    // MARK: Decorating
-
     func refreshStrip() {
-        guard stage == .decorating || stage == .picking else { return }
-        stripImage = StripRenderer.render(layout: layout, photos: pickedImages, frame: frameColor,
-                                          date: showDate ? Date() : nil, stickers: [], strokes: [])
+        guard stage == .decorating else { return }
+        stripImage = render(decor: nil)
+    }
+    private func render(decor: DecorBoard?) -> CGImage? {
+        StripRenderer.render(layout: layout, photos: strip.map { filtered($0) }, style: frameStyle, frame: frameColor, date: showDate ? Date() : nil, decor: decor)
     }
 
-    var stripSize: CGSize { StripRenderer.size(for: StripRenderer.spec(for: layout)) }
-
-    func addSticker(_ emoji: String) {
-        let size = stripSize
-        let s = BoothSticker(emoji: emoji,
-                             x: size.width * .random(in: 0.3...0.7),
-                             y: size.height * .random(in: 0.25...0.6),
-                             size: min(size.width, size.height) * 0.2,
-                             rotation: .random(in: -14...14))
-        stickers.append(s)
-        selectedSticker = s.id
-        penOn = false
-    }
-
-    func moveSticker(_ id: UUID, to p: CGPoint) {
-        guard let i = stickers.firstIndex(where: { $0.id == id }) else { return }
-        let size = stripSize
-        stickers[i].x = min(max(p.x, 0), size.width)
-        stickers[i].y = min(max(p.y, 0), size.height)
-    }
-
-    func resizeSelected(by factor: CGFloat) {
-        guard let id = selectedSticker, let i = stickers.firstIndex(where: { $0.id == id }) else { return }
-        stickers[i].size = min(max(stickers[i].size * factor, 30), 600)
-    }
-
-    @discardableResult
+    /// Delete key: removes the selected sticker or text.
     func removeSelected() -> Bool {
-        guard let id = selectedSticker else { return false }
-        stickers.removeAll { $0.id == id }
-        selectedSticker = nil
-        return true
+        switch stage {
+        case .decorating: return board.removeSelected()
+        case .album: return album.active?.removeSelected() ?? false
+        default: return false
+        }
     }
 
-    func beginStroke(at p: CGPoint) {
-        strokes.append(BoothStroke(points: [p], color: BoothModel.penColors[penColor],
-                                   width: max(8, stripSize.width * 0.012)))
+    // MARK: Printing and keeping
+
+    func printStrip() {
+        guard !busy, let image = render(decor: board) else { return }
+        board.selected = nil; board.penOn = false
+        printed = image; inAlbum = false; message = nil; lastSaved = nil
+        stage = .printing
+        world.printStrip(image) { [weak self] in if self?.stage == .printing { self?.stage = .done } }
+    }
+    func backToDecorating() { world.backToScreen(); stage = .decorating; refreshStrip() }
+
+    func downloadPhoto() {
+        guard let printed else { return }
+        saved(BoothSaver.nextURL(ext: "png"), kind: "photo") { BoothSaver.writePNG(printed, to: $0) }
     }
 
-    func extendStroke(to p: CGPoint) {
-        guard !strokes.isEmpty else { return }
-        strokes[strokes.count - 1].points.append(p)
+    /// The photos one after another; backdrops and snow keep moving.
+    func downloadGIF() {
+        let moving = strip.contains { ($0.backdrop != nil && masks[$0.id] != nil) || $0.snow }
+        let list = strip, style = frameStyle, color = frameColor, date = showDate ? Date() : nil
+        busy = true; message = "Making your moving picture…"
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            let frames = list.flatMap { s in
+                (0..<(moving ? 8 : 1)).compactMap { k in StripRenderer.gifFrame(photo: finished(s, plus: Double(k) * 0.12), style: style, frame: color, date: date) }
+            }
+            let url = BoothSaver.nextURL(ext: "gif")
+            let ok = !frames.isEmpty && BoothSaver.writeGIF(frames, delay: moving ? 0.12 : 0.6, to: url)
+            DispatchQueue.main.async { self.busy = false; self.saved(url, kind: "gif") { _ in ok } }
+        }
     }
 
-    func undoStroke() { if !strokes.isEmpty { strokes.removeLast() } }
-
-    // MARK: Saving
-
-    func savePhoto() {
-        guard let image = StripRenderer.render(layout: layout, photos: pickedImages, frame: frameColor,
-                                               date: showDate ? Date() : nil, stickers: stickers, strokes: strokes)
-        else { return }
-        let url = BoothSaver.nextURL(ext: "png")
-        if BoothSaver.writePNG(image, to: url) {
+    private func saved(_ url: URL, kind: String, _ write: (URL) -> Bool) {
+        if write(url) {
             lastSaved = url
-            savedMessage = "Saved to Downloads as “\(url.lastPathComponent)”"
-            Analytics.shared.send("PhotoBooth.saved", ["kind": "photo", "layout": layout.rawValue, "filter": filter.rawValue])
+            message = "Saved in your Downloads folder."
+            Analytics.shared.send("PhotoBooth.saved", ["kind": kind, "layout": layout.rawValue, "filter": filter.rawValue, "backdrop": backdropID ?? "none"])
         } else {
-            savedMessage = "Couldn't save to Downloads. Check that Nook may use the Downloads folder in System Settings → Privacy & Security → Files and Folders."
+            message = "Couldn't save to Downloads. Allow Nook under System Settings → Privacy & Security → Files and Folders."
         }
     }
 
-    func saveGIF() {
-        let frames = pickedImages.compactMap {
-            StripRenderer.gifFrame(photo: $0, frame: frameColor, date: showDate ? Date() : nil)
-        }
-        guard !frames.isEmpty else { return }
-        let url = BoothSaver.nextURL(ext: "gif")
-        if BoothSaver.writeGIF(frames, to: url) {
-            lastSaved = url
-            savedMessage = "Saved to Downloads as “\(url.lastPathComponent)”"
-            Analytics.shared.send("PhotoBooth.saved", ["kind": "gif", "layout": layout.rawValue, "filter": filter.rawValue])
-        } else {
-            savedMessage = "Couldn't save to Downloads."
-        }
+    func addToAlbum() {
+        guard let printed, !inAlbum else { return }
+        guard album.addPage(with: printed) else { message = "Couldn't save the page. Is your Mac's disk full?"; return }
+        inAlbum = true
+        Analytics.shared.send("Album.pageAdded")
+        openAlbum()
     }
 
-    func showInFinder() {
-        if let lastSaved { NSWorkspace.shared.activateFileViewerSelecting([lastSaved]) }
+    func showInFinder() { if let lastSaved { NSWorkspace.shared.activateFileViewerSelecting([lastSaved]) } }
+
+    /// Developer previews only.
+    func preview(_ s: Stage, photos: [CGImage] = []) {
+        if !photos.isEmpty { shots = photos.map { BoothShot(raw: $0, time: 2) }; picked = shots.prefix(layout.count).map(\.id) }
+        stage = s
+        if s == .decorating { goDecorate() }
     }
 }

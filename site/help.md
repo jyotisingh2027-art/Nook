@@ -106,13 +106,25 @@ Open the Nook menu and choose Pause Game or End Game. For Ski Run, press Esc or 
 ## Photo Booth {#photobooth}
 
 **How do I use the Photo Booth?**
-Click the eyes in the menu bar and choose Photo Booth. Click the curtain on the little cabin to step inside, choose a layout, then press Start. Each photo has a 3-second countdown. The booth takes a few extra photos so you can pick your favourites.
+Click the eyes in the menu bar and choose Photo Booth. You walk up to the booth, the curtain opens and you step inside (click to skip the walk). Choose Take photos, pick a layout and a backdrop, then press Start. Each photo has a 3-second countdown. The booth takes a few extra photos so you can pick your favourites.
+
+**What are backdrops?**
+Party walls that appear behind you: birthdays, weddings, Diwali, Holi, Eid, Christmas, Halloween, Lunar New Year and many more. Most of them move while you pose. You can also change the backdrop after the photos are taken. Even, bright light on your face gives the neatest edges.
+
+**Can I use photos I already have?**
+Yes. Choose Use my photos in the booth and pick pictures from your Mac. You can add a frame, stickers and a backdrop to them too. Backdrops need a person in the photo.
 
 **Can I retake a photo?**
 Yes. On the picking screen, choose Take one more for an extra photo, delete one you don't like with the bin icon, or choose Retake all to start again.
 
-**How do I decorate and download my strip?**
-Pick a frame colour and a filter, add stickers (drag them where you like) or draw with the pen. Then click Download photo, or Download moving GIF. Your photos are saved in your Downloads folder.
+**How do I decorate my strip?**
+Pick a frame, backdrop and filter, then open Decorate for stickers, text and a pen. Drag things to move them, and pull the pink corner to resize or turn them. Press Print and watch your strip drop into the tray.
+
+**How do I keep my photos?**
+After printing, choose Download to save the strip in your Downloads folder, or Add to album to make it a new page in your photo album. You can also download it as a moving GIF.
+
+**What is the photo album?**
+A book of your strips. Open it from the booth or from Photo Album in the menu. Give it a title and a name, choose its colour and theme, and add writing, stickers, drawings and more photos to every page. Download album saves the whole book as a PDF you can share or print. The album stays on your Mac.
 
 **Why does Nook ask to use my camera and my Downloads folder?**
 The camera is only used while you're on the Photo Booth's camera screen, and its green light goes out when you leave. Nook needs the Downloads folder to save your photos there. Your photos never leave your Mac.

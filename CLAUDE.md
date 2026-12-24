@@ -17,7 +17,7 @@ Nook is a free macOS menu-bar app (Swift + SpriteKit, Swift Package, no Xcode pr
 - `Seasons/Winter/`: WinterScene, snow piles, WinterVisitors (snow plough with fountain spray emitters, shoveller, reindeer, bunnies), WinterFog, NewYear (fireworks).
 - `Decorations/`: model, store (hit testing, selection box with resize corners and rotate handle, live preview while choosing options in the menu), layer, renderer, options side panel in the menu.
 - `Modes/`: Catch the Gift, Snowball Fight, Ski Run (own window), GameHUD, GameIntro (first-time how-to cards), GameOver.
-- `PhotoBooth/`: Photo Booth window (cabin you click into → layout → camera with countdown, filters and optional snow → pick favourites → frame colour, stickers, pen → download PNG strip or GIF to ~/Downloads). Camera runs only on the camera screen; closing the window forgets undownloaded photos. Dev preview: `Nook --render-photobooth <folder>`.
+- `PhotoBooth/`: first-person booth in its own window. `BoothWorld` (SceneKit street, booth, curtain, machine, tray; `pose(p)` is the walk; `screenRect` places the SwiftUI screens exactly on the 3D screen), `BoothModel` (stages outside → home → layout → shooting/upload → picking → decorating → printing → done, plus album), `BoothViews`, `BoothCamera` + `Cutout` (Vision person segmentation; backdrop, filter and snow are applied when drawn, so they can be changed later), `Backdrops` (28 code-drawn walls + motion), `Decor` (stickers, text, pen; shared by strip and album), `StripRenderer` (layouts, `FrameStyle`), `Album` (one book in ~/Library/Application Support/Nook/Album, page-turn view, PDF). Closing the window forgets photos that weren't downloaded or added to the album. Dev: `Nook --render-photobooth <folder> [photo]` (pictures of every screen), `Nook --test-photobooth <folder>` (live walk/print check). SceneKit omni lights need tiny intensities here (single digits) or everything goes white.
 - `Wallpapers/`: library (built-ins from Resources/Wallpapers/catalog.json, user uploads deduplicated against built-ins), manager (click to try on the desktop, Apply to keep), picker.
 
 ## Decisions the owner made
@@ -31,7 +31,7 @@ Nook is a free macOS menu-bar app (Swift + SpriteKit, Swift Package, no Xcode pr
 ## Analytics (TelemetryDeck)
 
 - App ID `06ECDFA6-A79E-4CA9-95AF-D58E851EF83B`, namespace `com.jyotistudio`, Ingest API v2 (no SDK). Hashed random install ID; never personal data.
-- Signals: Nook.firstLaunch, Nook.launched, Nook.stillRunning (30 min), Nook.quit, Nook.ahaMoment (via wallpaper/decoration/game, once), Game.started/Game.ended, Wallpaper.applied/uploaded, Decoration.added/removed, Setting.*, NewYear.fireworks, Menu.help/feedback, PhotoBooth.opened, PhotoBooth.saved (kind photo/gif, layout, filter).
+- Signals: Nook.firstLaunch, Nook.launched, Nook.stillRunning (30 min), Nook.quit, Nook.ahaMoment (via wallpaper/decoration/game, once), Game.started/Game.ended, Wallpaper.applied/uploaded, Decoration.added/removed, Setting.*, NewYear.fireworks, Menu.help/feedback, PhotoBooth.opened, PhotoBooth.saved (kind photo/gif, layout, filter, backdrop), PhotoBooth.uploaded, Album.opened, Album.pageAdded, Album.saved (kind album/page).
 - isTestMode is true for builds not in /Applications, or with `defaults write app.nook.Nook analyticsTestMode -bool YES` (her own Mac).
 - Dashboard "Nook Adoption": Adoption funnel (firstLaunch → ahaMoment → Game.started) and Daily users.
 

@@ -33,62 +33,44 @@ enum StripRenderer {
                       width: s.cell.width, height: s.cell.height)
     }
 
-    static func render(layout: BoothLayout, photos: [CGImage], frame: FrameColor, date: Date?,
-                       stickers: [BoothSticker], strokes: [BoothStroke]) -> CGImage? {
+    static func render(layout: BoothLayout, photos: [CGImage], style: FrameStyle, frame: FrameColor, date: Date?,
+                       decor: DecorBoard? = nil) -> CGImage? {
         let s = spec(for: layout)
         let size = size(for: s)
-        return draw(size: size) { ctx in
-            ctx.setFillColor(frame.cgColor)
-            ctx.fill(CGRect(origin: .zero, size: size))
+        return Paint.image(size.width, size.height) { ctx in
+            ctx.box(CGRect(origin: .zero, size: size), frame.cgColor)
+            style.pattern(ctx, size, frame)
             for i in 0..<(s.cols * s.rows) {
                 let r = cellRect(i, s)
+                ctx.saveGState()
+                if style.corner > 0 { ctx.addPath(CGPath(roundedRect: r, cornerWidth: style.corner, cornerHeight: style.corner, transform: nil)); ctx.clip() }
                 if i < photos.count {
                     drawImage(photos[i], in: r, ctx: ctx)
                 } else {
                     // An empty slot waiting for a photo.
-                    ctx.setFillColor(frame.isDark ? CGColor(gray: 1, alpha: 0.10) : CGColor(gray: 0, alpha: 0.07))
-                    ctx.fill(r)
+                    ctx.box(r, frame.isDark ? Paint.hex(0xFFFFFF, 0.12) : Paint.hex(0x4B1528, 0.09))
                 }
+                ctx.restoreGState()
             }
-            let footerTop = size.height - s.footer
-            drawFooter(ctx: ctx, frame: frame, date: date, rect: CGRect(x: 0, y: footerTop, width: size.width, height: s.footer))
-            drawStrokes(strokes, ctx: ctx)
-            drawStickers(stickers)
+            style.trim(ctx, size, s, frame)
+            drawFooter(ctx: ctx, frame: frame, date: date, rect: CGRect(x: 0, y: size.height - s.footer, width: size.width, height: s.footer))
+            decor?.draw(ctx)
         }
     }
 
     /// One frame of the moving GIF: a single photo in a small frame.
-    static func gifFrame(photo: CGImage, frame: FrameColor, date: Date?) -> CGImage? {
-        let cell = CGSize(width: 480, height: 360)
-        let m: CGFloat = 22, footer: CGFloat = 78
+    static func gifFrame(photo: CGImage, style: FrameStyle, frame: FrameColor, date: Date?) -> CGImage? {
+        let cell = CGSize(width: 480, height: 360), m: CGFloat = 22, footer: CGFloat = 78
         let size = CGSize(width: cell.width + m * 2, height: cell.height + m + footer)
-        return draw(size: size) { ctx in
-            ctx.setFillColor(frame.cgColor)
-            ctx.fill(CGRect(origin: .zero, size: size))
+        return Paint.image(size.width, size.height) { ctx in
+            ctx.box(CGRect(origin: .zero, size: size), frame.cgColor)
+            style.pattern(ctx, size, frame)
             drawImage(photo, in: CGRect(x: m, y: m, width: cell.width, height: cell.height), ctx: ctx)
-            drawFooter(ctx: ctx, frame: frame, date: date,
-                       rect: CGRect(x: 0, y: size.height - footer, width: size.width, height: footer))
+            drawFooter(ctx: ctx, frame: frame, date: date, rect: CGRect(x: 0, y: size.height - footer, width: size.width, height: footer))
         }
     }
 
     // MARK: Pieces
-
-    private static func draw(size: CGSize, _ body: (CGContext) -> Void) -> CGImage? {
-        guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
-                                  bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        // Flip so (0, 0) is the top-left corner.
-        ctx.translateBy(x: 0, y: size.height)
-        ctx.scaleBy(x: 1, y: -1)
-        let ns = NSGraphicsContext(cgContext: ctx, flipped: true)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = ns
-        ctx.interpolationQuality = .high
-        body(ctx)
-        NSGraphicsContext.restoreGraphicsState()
-        return ctx.makeImage()
-    }
 
     /// Draws a picture filling the rectangle (cropping the edges if the shape differs).
     private static func drawImage(_ image: CGImage, in r: CGRect, ctx: CGContext) {
@@ -165,49 +147,85 @@ enum StripRenderer {
         ctx.fillEllipse(in: CGRect(x: c.x + d * 0.08, y: c.y - d * 0.2, width: dot, height: dot))
         ctx.restoreGState()
     }
+}
 
-    private static func drawStrokes(_ strokes: [BoothStroke], ctx: CGContext) {
-        ctx.saveGState()
-        ctx.setLineCap(.round)
-        ctx.setLineJoin(.round)
-        for s in strokes {
-            guard let first = s.points.first else { continue }
-            ctx.setStrokeColor(s.color)
-            ctx.setLineWidth(s.width)
-            ctx.beginPath()
-            ctx.move(to: first)
-            if s.points.count == 1 {
-                ctx.addLine(to: CGPoint(x: first.x + 0.1, y: first.y))
-            } else {
-                for p in s.points.dropFirst() { ctx.addLine(to: p) }
-            }
-            ctx.strokePath()
+/// The pattern printed on the strip's frame.
+enum FrameStyle: String, CaseIterable, Identifiable {
+    case plain, film, gingham, hearts, stars, bows, confetti, snowy
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .plain: return "Plain"
+        case .film: return "Rounded"
+        case .gingham: return "Gingham"
+        case .hearts: return "Hearts"
+        case .stars: return "Stars"
+        case .bows: return "Ribbon bows"
+        case .confetti: return "Confetti"
+        case .snowy: return "Snowy"
         }
-        ctx.restoreGState()
+    }
+    var corner: CGFloat {
+        switch self {
+        case .plain, .gingham: return 0
+        case .film: return 46
+        default: return 20
+        }
     }
 
-    private static func drawStickers(_ stickers: [BoothSticker]) {
-        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        for s in stickers {
-            let str = NSAttributedString(string: s.emoji, attributes: [.font: NSFont.systemFont(ofSize: s.size)])
-            let sz = str.size()
-            ctx.saveGState()
-            ctx.translateBy(x: s.x, y: s.y)
-            ctx.rotate(by: CGFloat(s.rotation) * .pi / 180)
-            str.draw(at: CGPoint(x: -sz.width / 2, y: -sz.height / 2))
-            ctx.restoreGState()
+    /// Drawn under the photos.
+    func pattern(_ c: CGContext, _ size: CGSize, _ f: FrameColor) {
+        var g = PaintRandom(42)
+        let tone = f.isDark ? Paint.shade(f.cgColor, 0.3) : Paint.shade(f.cgColor, f.id == "white" || f.id == "cream" ? -0.13 : -0.17)
+        let area = size.width * size.height
+        func spot() -> CGPoint { CGPoint(x: .random(in: 0...size.width, using: &g), y: .random(in: 0...size.height, using: &g)) }
+        switch self {
+        case .plain, .film, .bows: break
+        case .gingham:
+            c.saveGState(); c.setAlpha(0.45)
+            for x in stride(from: CGFloat(0), to: size.width, by: 36) { c.box(CGRect(x: x, y: 0, width: 18, height: size.height), tone) }
+            for y in stride(from: CGFloat(0), to: size.height, by: 36) { c.box(CGRect(x: 0, y: y, width: size.width, height: 18), tone) }
+            c.restoreGState()
+        case .hearts: for _ in 0..<Int(area / 3600) { let p = spot(); c.heart(p.x, p.y, .random(in: 15...28, using: &g), tone) }
+        case .stars: for _ in 0..<Int(area / 3600) { let p = spot(); c.star(p.x, p.y, .random(in: 8...17, using: &g), tone, turn: .random(in: 0...1, using: &g)) }
+        case .confetti:
+            let colors: [UInt32] = [0xFF6F9F, 0xFFD23F, 0x6CC5F0, 0x9A7BE0, 0x6CCB8E]
+            for i in 0..<Int(area / 2200) {
+                let p = spot(); c.saveGState(); c.translateBy(x: p.x, y: p.y); c.rotate(by: .random(in: 0...3, using: &g))
+                c.box(CGRect(x: -9, y: -3.5, width: 18, height: 7), Paint.hex(colors[i % 5]), radius: 3); c.restoreGState()
+            }
+        case .snowy: for _ in 0..<Int(area / 1500) { let p = spot(); c.circle(p.x, p.y, .random(in: 2...8, using: &g), f.isDark ? Paint.hex(0xFFFFFF, 0.8) : (f.id == "white" ? Paint.hex(0xCFE2F4) : Paint.hex(0xFFFFFF, 0.95))) }
+        }
+    }
+
+    /// Drawn over the photos.
+    func trim(_ c: CGContext, _ size: CGSize, _ s: StripRenderer.Spec, _ f: FrameColor) {
+        if self == .bows {
+            let col = Paint.hex(f.id == "pink" ? 0xE8437F : 0xFF7FA8)
+            c.bow(size.width - s.margin - 6, s.margin + 2, 128, col); c.bow(s.margin + 4, size.height - s.footer - 26, 100, col)
+        }
+        if self == .snowy {
+            // A little snow lying along the top of every photo.
+            var g = PaintRandom(9)
+            for i in 0..<(s.cols * s.rows) {
+                let r = StripRenderer.cellRect(i, s)
+                for x in stride(from: r.minX + 8, through: r.maxX - 8, by: 24) { c.circle(x, r.minY + 1, .random(in: 11...20, using: &g), Paint.hex(0xFFFFFF)) }
+            }
+        }
+        if self == .film {
+            for i in 0..<(s.cols * s.rows) { let r = StripRenderer.cellRect(i, s); c.star(r.maxX - 18, r.maxY - 14, 23, Paint.hex(0xFFD23F), turn: 0.2); c.heart(r.minX + 18, r.minY + 14, 32, Paint.hex(0xFF5C9A)) }
         }
     }
 }
 
 /// Saves photos and GIFs into the Downloads folder.
 enum BoothSaver {
-    static func nextURL(ext: String) -> URL {
+    static func nextURL(ext: String, name: String = "Nook Photo Booth") -> URL {
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads")
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        let base = "Nook Photo Booth \(f.string(from: Date()))"
+        let base = "\(name) \(f.string(from: Date()))"
         var url = downloads.appendingPathComponent("\(base).\(ext)")
         var n = 2
         while FileManager.default.fileExists(atPath: url.path) {
@@ -224,12 +242,12 @@ enum BoothSaver {
         return CGImageDestinationFinalize(dest)
     }
 
-    static func writeGIF(_ frames: [CGImage], to url: URL) -> Bool {
+    static func writeGIF(_ frames: [CGImage], delay: Double, to url: URL) -> Bool {
         guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, frames.count, nil)
         else { return false }
         let fileProps = [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary
         CGImageDestinationSetProperties(dest, fileProps)
-        let frameProps = [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.6]] as CFDictionary
+        let frameProps = [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: delay]] as CFDictionary
         for f in frames { CGImageDestinationAddImage(dest, f, frameProps) }
         return CGImageDestinationFinalize(dest)
     }

@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import CoreImage
+import Vision
 
 /// The Mac's camera for the Photo Booth. It only runs while you're on the camera screen,
 /// and every frame stays on your Mac.
@@ -23,6 +24,18 @@ final class BoothCamera: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         get { lock.lock(); defer { lock.unlock() }; return currentFilter }
         set { lock.lock(); currentFilter = newValue; lock.unlock() }
     }
+    private var currentBackdrop: Backdrop?
+    /// The wall shown behind you.
+    var backdrop: Backdrop? {
+        get { lock.lock(); defer { lock.unlock() }; return currentBackdrop }
+        set { lock.lock(); currentBackdrop = newValue; lock.unlock() }
+    }
+    private let cutout: VNGeneratePersonSegmentationRequest = {
+        let r = VNGeneratePersonSegmentationRequest()
+        r.qualityLevel = .balanced
+        r.outputPixelFormat = kCVPixelFormatType_OneComponent8
+        return r
+    }()
 
     func start() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -84,10 +97,14 @@ final class BoothCamera: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         let raw = BoothCamera.prepare(CIImage(cvPixelBuffer: buffer))
         lock.lock()
         latest = raw
-        let filter = currentFilter
+        let filter = currentFilter, wall = currentBackdrop
         lock.unlock()
 
-        let shown = filter.apply(raw)
+        var scene = raw
+        if let wall, let mask = Cutout.mask(of: raw, with: cutout) {
+            scene = Cutout.blend(raw, mask, wall.frame(at: Date().timeIntervalSince(Cutout.clock), width: 720))
+        }
+        let shown = filter.apply(scene)
         let scale = min(1, 720 / max(1, raw.extent.width))
         let small = shown.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         guard let image = context.createCGImage(small, from: small.extent) else { return }
@@ -120,5 +137,56 @@ final class BoothCamera: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
             .transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
         let mirror = CGAffineTransform(scaleX: -1, y: 1).concatenating(CGAffineTransform(translationX: crop.width, y: 0))
         return img.transformed(by: mirror)
+    }
+}
+
+/// Finds the people in a picture and puts a backdrop behind them. All done on the Mac by macOS itself.
+enum Cutout {
+    /// Backdrops move to this clock, so the photo matches what you saw on the screen.
+    static let clock = Date()
+
+    static func mask(of image: CIImage, with request: VNGeneratePersonSegmentationRequest) -> CIImage? {
+        guard (try? VNImageRequestHandler(ciImage: image, options: [:]).perform([request])) != nil,
+              let buffer = request.results?.first?.pixelBuffer else { return nil }
+        let m = CIImage(cvPixelBuffer: buffer)
+        return m.transformed(by: CGAffineTransform(scaleX: image.extent.width / m.extent.width, y: image.extent.height / m.extent.height))
+    }
+
+    /// The careful version, for the finished photo. Returns nil when there's nobody in the picture.
+    static func fineMask(of image: CGImage) -> CIImage? {
+        let r = VNGeneratePersonSegmentationRequest()
+        r.qualityLevel = .accurate
+        r.outputPixelFormat = kCVPixelFormatType_OneComponent8
+        guard let m = mask(of: CIImage(cgImage: image), with: r) else { return nil }
+        var px = [UInt8](repeating: 0, count: 4)
+        let average = m.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: m.extent)])
+        CIContext(options: [.workingColorSpace: NSNull()]).render(average, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+        return px[0] >= 3 ? m : nil
+    }
+
+    static func blend(_ person: CIImage, _ mask: CIImage, _ wall: CGImage) -> CIImage {
+        let e = person.extent
+        let back = CIImage(cgImage: wall).transformed(by: CGAffineTransform(scaleX: e.width / CGFloat(wall.width), y: e.height / CGFloat(wall.height)))
+        return person.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: back, kCIInputMaskImageKey: mask]).cropped(to: e)
+    }
+
+    /// Opens a photo from the Mac, turned the right way up and cropped to the booth's shape around any faces.
+    static func open(_ url: URL) -> CGImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                                                     kCGImageSourceThumbnailMaxPixelSize: 2000] as CFDictionary) else { return nil }
+        let w = CGFloat(img.width), h = CGFloat(img.height), a: CGFloat = 4.0 / 3.0
+        let faces = VNDetectFaceRectanglesRequest()
+        try? VNImageRequestHandler(cgImage: img, options: [:]).perform([faces])
+        var focus = CGPoint(x: 0.5, y: w / h > a ? 0.5 : 0.4)       // from the top-left
+        if let boxes = faces.results?.map(\.boundingBox), let f = boxes.first {
+            let all = boxes.dropFirst().reduce(f) { $0.union($1) }
+            focus = CGPoint(x: all.midX, y: 1 - all.midY + 0.05)
+        }
+        let size = w / h > a ? CGSize(width: h * a, height: h) : CGSize(width: w, height: w / a)
+        let crop = CGRect(x: min(max(focus.x * w - size.width / 2, 0), w - size.width), y: min(max(focus.y * h - size.height / 2, 0), h - size.height), width: size.width, height: size.height).integral
+        guard let part = img.cropping(to: crop) else { return nil }
+        let out = min(1280, crop.width)
+        return Paint.image(out, (out / a).rounded()) { $0.box(CGRect(x: 0, y: 0, width: out, height: out), Paint.hex(0xFFFFFF)); $0.picture(part, in: CGRect(x: 0, y: 0, width: out, height: (out / a).rounded())) }
     }
 }

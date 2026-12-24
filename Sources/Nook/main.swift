@@ -41,6 +41,11 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-photobooth"), i + 1 < 
     exit(0)
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--test-photobooth"), i + 1 < CommandLine.arguments.count {
+    PhotoBoothPreview.liveTest(CommandLine.arguments[i + 1])
+    exit(0)
+}
+
 let app = NSApplication.shared
 let appDelegate = AppDelegate()
 app.delegate = appDelegate

@@ -1,6 +1,6 @@
 # Nook Privacy Policy
 
-*Last updated: 23 December 2026*
+*Last updated: 24 December 2026*
 
 Nook is a free Mac app that brings snow, decorations and winter games to your desktop. This page explains what information Nook uses and what it sends.
 
@@ -8,6 +8,8 @@ Nook is a free Mac app that brings snow, decorations and winter games to your de
 
 - **Your wallpapers, decorations, settings and game scores** are saved only on your Mac.
 - **Your own photos and videos** that you upload as wallpapers stay on your Mac and are never sent anywhere.
+- **Photo Booth photos.** The camera is only on while you're on the booth's camera screen. Backdrops are added by your Mac itself, with no internet. When you close the booth, photos you didn't download or add to your album are forgotten.
+- **Your photo album**, including its photos, title, names and anything you write or draw in it, is saved only on your Mac.
 - **Where your windows and Dock are** on the screen, so snow can settle on them. Nook never looks at what's inside your windows, and this is never sent anywhere.
 
 ## What Nook sends: anonymous usage counts
@@ -19,6 +21,7 @@ To learn how Nook is used and what to improve, Nook sends anonymous usage counts
 - which built-in wallpaper was chosen (for your own photos, only that it was "your own", never the file or its name)
 - which decorations were added or removed
 - changes to snow, fog and winter visitors
+- that the Photo Booth or album was opened, a photo was uploaded, or something was downloaded or added to the album, and which layout, filter and backdrop were used (never the photos or your words)
 - whether the New Year fireworks were shown
 - the Nook version, macOS version, type of Mac chip and language setting
 

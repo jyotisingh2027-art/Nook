@@ -130,6 +130,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         booth.image = NSImage(systemSymbolName: "camera.fill", accessibilityDescription: nil)
         booth.toolTip = "Take photo strips with your camera, decorate them and download them."
         winter.addItem(booth)
+        let album = NSMenuItem(title: "Photo Album", action: #selector(openPhotoAlbum), keyEquivalent: "")
+        album.target = self
+        album.image = NSImage(systemSymbolName: "book.fill", accessibilityDescription: nil)
+        album.toolTip = "Open the book of photo strips you've kept."
+        winter.addItem(album)
 
         // Catch the Gift score
         if settings.mode == .catchGift {
@@ -405,6 +410,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         Analytics.shared.reachedAha(via: "game")
     }
     @objc private func openPhotoBooth() { PhotoBoothController.shared.show() }
+    @objc private func openPhotoAlbum() { PhotoBoothController.shared.showAlbum() }
     @objc private func toggleSkiPause() { SkiRunController.shared.togglePause() }
     @objc private func endSkiRun() { SkiRunController.shared.endRun() }
 

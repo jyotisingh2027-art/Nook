@@ -1,316 +1,301 @@
 import SwiftUI
 
+/// The window: the 3D booth, with the machine's screen drawn exactly on top of its real screen.
 struct BoothRootView: View {
     @ObservedObject var model: BoothModel
+    /// Developer previews use a still picture of the booth.
+    var still: CGImage? = nil
 
     var body: some View {
-        ZStack {
-            BoothTheme.plum.ignoresSafeArea()
-            switch model.stage {
-            case .cabin: CabinView(model: model)
-            case .layout: LayoutPickView(model: model)
-            case .shooting: ShootView(model: model, camera: model.camera)
-            case .picking: PickView(model: model)
-            case .decorating: DecorateView(model: model)
+        GeometryReader { geo in
+            let rect = BoothWorld.screenRect(in: geo.size)
+            ZStack(alignment: .topLeading) {
+                Color.black
+                if model.stage == .album {
+                    AlbumView(album: model.album) { model.closeAlbum() }
+                } else {
+                    if let still { Image(decorative: still, scale: 1).resizable() }
+                    else {
+                        BoothWorldView(world: model.world)
+                            .onAppear { model.world.setAspect(geo.size.width / geo.size.height) }
+                            .onChange(of: geo.size) { model.world.setAspect($0.width / $0.height) }
+                    }
+                    screen
+                        .frame(width: rect.width, height: rect.height)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .position(x: rect.midX, y: rect.midY)
+                    if model.stage == .outside {
+                        Color.clear.contentShape(Rectangle()).onTapGesture { model.skipWalk() }
+                        pill("Click to skip").position(x: geo.size.width / 2, y: geo.size.height - 34).allowsHitTesting(false)
+                    }
+                    if model.stage == .printing { pill("Printing your photos…").position(x: geo.size.width / 2, y: geo.size.height - 40) }
+                    if model.stage == .done {
+                        KeepView(model: model).frame(width: geo.size.width * 0.42).position(x: geo.size.width * 0.715, y: geo.size.height * 0.5)
+                    }
+                }
             }
         }
-        .frame(minWidth: 900, minHeight: 640)
-        .preferredColorScheme(.dark)
+        .frame(minWidth: 1000, minHeight: 680)
+        .preferredColorScheme(.light)
+    }
+
+    @ViewBuilder private var screen: some View {
+        switch model.stage {
+        case .home: HomeView(model: model)
+        case .layout: LayoutPickView(model: model)
+        case .shooting: ShootView(model: model, camera: model.camera)
+        case .picking: PickView(model: model)
+        case .decorating: DecorateView(model: model)
+        default: EmptyView()
+        }
+    }
+    private func pill(_ s: String) -> some View {
+        Text(s).font(BoothTheme.rounded(14, .bold)).foregroundColor(.white).padding(.horizontal, 16).padding(.vertical, 8).background(Capsule().fill(Color.black.opacity(0.45)))
     }
 }
 
-// MARK: - Shared bits
-
-struct BoothButton: View {
-    let title: String
-    var symbol: String? = nil
-    var primary = false
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                if let symbol { Image(systemName: symbol) }
-                Text(title)
-            }
-            .font(BoothTheme.rounded(15, primary ? .bold : .semibold))
-            .padding(.horizontal, 18).padding(.vertical, 10)
-            .foregroundColor(primary ? BoothTheme.plum : BoothTheme.cream)
-            .background(RoundedRectangle(cornerRadius: 12).fill(primary ? BoothTheme.cream : Color.clear))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(BoothTheme.lilac.opacity(primary ? 0 : 0.55), lineWidth: 1.5))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-struct BoothHeader: View {
+/// A page of the machine's touch screen.
+struct BoothScreen<Content: View>: View {
     let title: String
     var subtitle: String? = nil
     var back: (() -> Void)? = nil
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
-        ZStack {
-            VStack(spacing: 4) {
-                Text(title).font(BoothTheme.rounded(26, .heavy)).foregroundColor(BoothTheme.cream)
-                if let subtitle {
-                    Text(subtitle).font(BoothTheme.rounded(14, .medium)).foregroundColor(BoothTheme.lilac)
+        VStack(spacing: 10) {
+            ZStack {
+                VStack(spacing: 2) {
+                    Text(title).font(BoothTheme.rounded(23, .heavy)).foregroundColor(BoothTheme.ink)
+                    if let subtitle { Text(subtitle).font(BoothTheme.rounded(13, .medium)).foregroundColor(BoothTheme.ink.opacity(0.7)) }
                 }
+                if let back { HStack { BoothButton(title: "Back", symbol: "chevron.left", small: true, action: back); Spacer() } }
             }
-            if let back {
-                HStack {
-                    Button(action: back) {
-                        Label("Back", systemImage: "chevron.left")
-                            .font(BoothTheme.rounded(14, .semibold))
-                            .foregroundColor(BoothTheme.lilac)
-                    }
-                    .buttonStyle(.plain)
-                    Spacer()
-                }
-            }
+            content().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, 24).padding(.top, 18)
+        .padding(16)
+        .background(LinearGradient(colors: [BoothTheme.blush, BoothTheme.blushDeep], startPoint: .top, endPoint: .bottom))
     }
 }
 
-/// A small drawing of a layout: cream card with lilac photo slots.
+// MARK: - Home
+
+struct HomeView: View {
+    @ObservedObject var model: BoothModel
+    var body: some View {
+        BoothScreen(title: "Hello, lovely! What shall we make?") {
+            HStack(spacing: 18) {
+                card("Take photos", "Pose for the camera", "camera") { model.start(uploading: false) }
+                card("Use my photos", "Pick photos from your Mac", "hearts") { model.start(uploading: true) }
+                card("My album", model.album.book.pages.isEmpty ? "Your photo book" : "\(model.album.book.pages.count) page\(model.album.book.pages.count == 1 ? "" : "s") so far", "bear") { model.openAlbum() }
+            }.padding(.horizontal, 26).padding(.vertical, 20)
+        }
+    }
+    private func card(_ title: String, _ sub: String, _ art: String, _ go: @escaping () -> Void) -> some View { HomeCard(title: title, sub: sub, art: art, go: go) }
+}
+private struct HomeCard: View {
+    let title, sub, art: String
+    let go: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: go) {
+            VStack(spacing: 8) {
+                Image(decorative: DecorArt.sticker(art), scale: 1).resizable().scaledToFit().frame(maxHeight: 230).rotationEffect(.degrees(hover ? -5 : 0))
+                Text(title).font(BoothTheme.rounded(21, .heavy)).foregroundColor(BoothTheme.ink)
+                Text(sub).font(BoothTheme.rounded(13, .medium)).foregroundColor(BoothTheme.ink.opacity(0.7))
+            }
+            .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 24).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(BoothTheme.pink.opacity(hover ? 1 : 0.35), lineWidth: 3))
+            .scaleEffect(hover ? 1.02 : 1).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).onHover { hover = $0 }.animation(.easeOut(duration: 0.15), value: hover)
+    }
+}
+
+// MARK: - Layout
+
 struct LayoutThumb: View {
     let layout: BoothLayout
-    var cellW: CGFloat = 46
-
+    let cell: CGFloat
     var body: some View {
-        let cellH = cellW * 0.75
         VStack(spacing: 4) {
             ForEach(0..<layout.rows, id: \.self) { _ in
-                HStack(spacing: 4) {
-                    ForEach(0..<layout.columns, id: \.self) { _ in
-                        Rectangle().fill(BoothTheme.lilac).frame(width: cellW, height: cellH)
-                    }
-                }
+                HStack(spacing: 4) { ForEach(0..<layout.columns, id: \.self) { _ in Rectangle().fill(BoothTheme.blushDeep).frame(width: cell, height: cell * 0.75).overlay(Image(systemName: "heart.fill").font(.system(size: cell * 0.22)).foregroundColor(.white)) } }
             }
-            NookLogo(height: max(7, cellW * 0.18), color: BoothTheme.curtainB).padding(.top, 3)
+            Spacer().frame(height: cell * 0.14)
         }
-        .padding(6)
-        .background(Color(red: 0.953, green: 0.914, blue: 0.855))
+        .padding(6).background(BoothTheme.cream).shadow(color: .black.opacity(0.2), radius: 4, y: 2)
     }
 }
-
-// MARK: - 1. Layout
 
 struct LayoutPickView: View {
     @ObservedObject var model: BoothModel
-
     var body: some View {
-        VStack(spacing: 0) {
-            BoothHeader(title: "Choose your layout",
-                        subtitle: "You'll take a few extra shots, then pick your favourites.",
-                        back: { model.reset() })
-            Spacer(minLength: 16)
-            HStack(alignment: .bottom, spacing: 18) {
-                ForEach(BoothLayout.allCases) { l in
-                    let on = model.layout == l
-                    Button { model.chooseLayout(l) } label: {
-                        VStack(spacing: 12) {
-                            Spacer(minLength: 0)
-                            LayoutThumb(layout: l, cellW: l == .single ? 92 : (l.columns == 2 ? 40 : 52))
-                            Spacer(minLength: 0)
-                            VStack(spacing: 3) {
-                                Text(l.title).font(BoothTheme.rounded(15, .bold)).foregroundColor(BoothTheme.cream)
-                                Text("\(l.shots) shots, keep \(l.count)").font(BoothTheme.rounded(12, .medium))
-                                    .foregroundColor(BoothTheme.lilac)
+        BoothScreen(title: "Choose your layout",
+                    subtitle: model.uploading ? "Then pick the photos you like from your Mac." : "You'll take a few extra shots, then keep your favourites.",
+                    back: { model.goHome() }) {
+            VStack(spacing: 14) {
+                HStack(spacing: 12) {
+                    ForEach(BoothLayout.allCases) { l in
+                        let on = model.layout == l
+                        Button { model.layout = l } label: {
+                            VStack(spacing: 8) {
+                                Spacer(minLength: 0)
+                                LayoutThumb(layout: l, cell: l == .single ? 118 : (l.columns == 2 ? 58 : 74))
+                                Spacer(minLength: 0)
+                                Text(l.title).font(BoothTheme.rounded(15, .bold)).foregroundColor(BoothTheme.ink)
                             }
-                        }
-                        .padding(14)
-                        .frame(width: 150, height: 330)
-                        .background(RoundedRectangle(cornerRadius: 16).fill(on ? BoothTheme.plumLine : BoothTheme.plumPanel))
-                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(on ? BoothTheme.cream : Color.clear, lineWidth: 2.5))
-                        .contentShape(RoundedRectangle(cornerRadius: 16))
+                            .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(on ? 1 : 0.6)))
+                            .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? BoothTheme.pink : .clear, lineWidth: 3.5)).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
+                if let m = model.message { Text(m).font(BoothTheme.rounded(13, .medium)).foregroundColor(BoothTheme.ink) }
+                BoothButton(title: model.uploading ? "Choose my photos" : "Next: strike a pose", symbol: model.uploading ? "photo.on.rectangle" : "camera.fill", primary: true) { model.confirmLayout() }
             }
-            Spacer(minLength: 16)
-            BoothButton(title: "Next: strike a pose", symbol: "camera.fill", primary: true) { model.beginShooting() }
-                .padding(.bottom, 28)
         }
     }
 }
 
-// MARK: - 2. Camera
+// MARK: - Backdrops
+
+struct BackdropGrid: View {
+    let selected: String?
+    var columns = 2
+    let pick: (String?) -> Void
+    @State private var group = Backdrop.Group.party
+
+    var body: some View {
+        VStack(spacing: 8) {
+            BoothTabs(titles: Backdrop.Group.allCases.map(\.rawValue), selected: Backdrop.Group.allCases.firstIndex(of: group)!) { group = Backdrop.Group.allCases[$0] }
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+                    tile(nil, "My own room", selected == nil)
+                    ForEach(Backdrop.all.filter { $0.group == group }) { b in tile(b, b.title, selected == b.id) }
+                }.padding(3)
+            }
+        }
+        .onAppear { if let g = Backdrop.find(selected)?.group { group = g } }
+    }
+    private func tile(_ b: Backdrop?, _ title: String, _ on: Bool) -> some View {
+        Button { pick(b?.id) } label: {
+            VStack(spacing: 3) {
+                ZStack {
+                    if let b { Image(decorative: b.thumbnail, scale: 1).resizable() } else { Color.white; Image(systemName: "house").font(.system(size: 22)).foregroundColor(BoothTheme.pink) }
+                }
+                .aspectRatio(4.0 / 3.0, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(on ? BoothTheme.pink : .white, lineWidth: 3))
+                Text(title).font(BoothTheme.rounded(11, .bold)).foregroundColor(BoothTheme.ink).lineLimit(1)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+}
+
+// MARK: - Camera
 
 struct ShootView: View {
     @ObservedObject var model: BoothModel
     @ObservedObject var camera: BoothCamera
 
     var body: some View {
-        VStack(spacing: 14) {
-            BoothHeader(title: model.isShooting ? "Photo \(model.shotNumber) of \(model.batchSize)" : "Get ready",
-                        subtitle: model.isShooting ? "Strike a pose!" : "Pick a filter, then press Start. Each photo has a 3-second countdown.",
-                        back: model.isShooting ? nil : {
-                            if model.shots.isEmpty { model.backToLayouts() } else { model.camera.stop(); model.backToPicking() }
-                        })
-            cameraArea
-                .frame(maxWidth: 760)
-                .padding(.horizontal, 24)
-            filterRow.opacity(model.isShooting ? 0.4 : 1).disabled(model.isShooting)
-            HStack(spacing: 16) {
-                Toggle(isOn: $model.snowOn) {
-                    Label("Snow on the photos", systemImage: "snowflake").font(BoothTheme.rounded(14, .semibold))
-                }
-                .toggleStyle(.switch)
-                .foregroundColor(BoothTheme.cream)
-                .disabled(model.isShooting)
-                Spacer()
-                if !model.isShooting {
-                    BoothButton(title: model.nextBatch == 1 ? "Start · 1 more photo" : "Start · \(model.nextBatch) photos",
-                                symbol: "camera.fill", primary: true) { model.startCountdown() }
+        BoothScreen(title: model.isShooting ? "Photo \(model.shotNumber) of \(model.batchSize) · look up here!" : "Pick a backdrop and get ready",
+                    back: model.isShooting ? nil : { model.backFromCamera() }) {
+            HStack(alignment: .top, spacing: 14) {
+                VStack(spacing: 10) {
+                    picture
+                    HStack(spacing: 6) {
+                        ForEach(BoothFilter.allCases) { f in
+                            Button { model.filter = f } label: {
+                                Text(f.title).font(BoothTheme.rounded(12, .bold)).lineLimit(1).padding(.horizontal, 10).padding(.vertical, 6)
+                                    .foregroundColor(model.filter == f ? .white : BoothTheme.ink).background(Capsule().fill(model.filter == f ? BoothTheme.pink : Color.white)).contentShape(Capsule())
+                            }.buttonStyle(.plain)
+                        }
+                    }.disabled(model.isShooting).opacity(model.isShooting ? 0.4 : 1)
+                }.frame(maxWidth: .infinity)
+                VStack(spacing: 10) {
+                    BackdropGrid(selected: model.backdropID) { model.backdropID = $0 }
+                    Toggle(isOn: $model.snowOn) { Text("Falling snow").font(BoothTheme.rounded(13, .bold)).foregroundColor(BoothTheme.ink) }.toggleStyle(.switch).tint(BoothTheme.pink)
+                    BoothButton(title: model.nextBatch == 1 ? "Take 1 photo" : "Start · \(model.nextBatch) photos", symbol: "camera.fill", primary: true) { model.startCountdown() }
                         .opacity(camera.state == .running ? 1 : 0.45)
                 }
+                .frame(width: 262).disabled(model.isShooting).opacity(model.isShooting ? 0.4 : 1)
             }
-            .frame(maxWidth: 760)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 20)
         }
     }
 
-    @ViewBuilder private var cameraArea: some View {
+    private var picture: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 14).fill(Color.black)
+            Color(red: 0.2, green: 0.08, blue: 0.15)
             switch camera.state {
             case .running:
-                if let frame = camera.preview {
-                    Image(decorative: frame, scale: 1).resizable().aspectRatio(4.0 / 3.0, contentMode: .fit)
-                } else {
-                    ProgressView().controlSize(.large)
-                }
-                if model.snowOn { BoothSnowfall(snow: model.snow, start: model.snowStart) }
-            case .asking:
-                message("Waiting for the camera", "Click OK in the box macOS shows to let Nook use the camera. Your photos never leave your Mac.")
+                if let f = camera.preview { Image(decorative: f, scale: 1).resizable() } else { ProgressView().controlSize(.large) }
+                if model.snowOn { BoothSnowfall(snow: model.snow, start: Cutout.clock) }
+            case .asking: say("Waiting for the camera", "Click OK in the box macOS shows to let Nook use the camera. Your photos never leave your Mac.")
             case .denied:
-                VStack(spacing: 14) {
-                    message("Nook can't use the camera yet",
-                            "Turn on Nook under System Settings → Privacy & Security → Camera, then come back.")
-                    BoothButton(title: "Open Camera Settings", symbol: "gearshape") {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") {
-                            NSWorkspace.shared.open(url)
-                        }
+                VStack(spacing: 12) {
+                    say("Nook can't use the camera yet", "Turn on Nook under System Settings → Privacy & Security → Camera, then come back.")
+                    HStack {
+                        BoothButton(title: "Open Camera Settings", symbol: "gearshape", small: true) { if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") { NSWorkspace.shared.open(u) } }
+                        BoothButton(title: "Try again", symbol: "arrow.clockwise", small: true) { camera.start() }
                     }
-                    BoothButton(title: "Try again", symbol: "arrow.clockwise") { camera.start() }
                 }
-            case .noCamera:
-                message("No camera found", "Connect a camera to your Mac, then try again.")
-            case .idle:
-                ProgressView().controlSize(.large)
+            case .noCamera: say("No camera found", "Connect a camera to your Mac, or go back and use your own photos.")
+            case .idle: ProgressView().controlSize(.large)
             }
             if let c = model.countdown {
-                Text("\(c)")
-                    .font(.system(size: 150, weight: .black, design: .rounded))
-                    .foregroundColor(.white)
-                    .shadow(color: .black.opacity(0.45), radius: 12)
-                    .id(c)
-                    .transition(.scale.combined(with: .opacity))
+                Text("\(c)").font(.system(size: 150, weight: .black, design: .rounded)).foregroundColor(.white).shadow(color: .black.opacity(0.5), radius: 12).id(c).transition(.scale.combined(with: .opacity))
             }
-            Rectangle().fill(Color.white).opacity(model.flash ? 0.95 : 0).allowsHitTesting(false)
+            Color.white.opacity(model.flash ? 0.95 : 0).allowsHitTesting(false)
         }
         .aspectRatio(4.0 / 3.0, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .clipShape(RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white, lineWidth: 4))
         .animation(.easeOut(duration: 0.25), value: model.countdown)
     }
-
-    private func message(_ title: String, _ text: String) -> some View {
+    private func say(_ t: String, _ s: String) -> some View {
         VStack(spacing: 8) {
-            Image(systemName: "camera.fill").font(.system(size: 34)).foregroundColor(BoothTheme.lilac)
-            Text(title).font(BoothTheme.rounded(20, .bold)).foregroundColor(BoothTheme.cream)
-            Text(text).font(BoothTheme.rounded(14)).foregroundColor(BoothTheme.lilac)
-                .multilineTextAlignment(.center).frame(maxWidth: 420)
-        }
-    }
-
-    private var filterRow: some View {
-        FilterChips(selected: $model.filter)
+            Text(t).font(BoothTheme.rounded(19, .bold))
+            Text(s).font(BoothTheme.rounded(13)).multilineTextAlignment(.center).frame(maxWidth: 360)
+        }.foregroundColor(.white).padding(10)
     }
 }
 
-struct FilterChips: View {
-    @Binding var selected: BoothFilter
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(BoothFilter.allCases) { f in
-                let on = selected == f
-                Button { selected = f } label: {
-                    Text(f.title)
-                        .font(BoothTheme.rounded(13, .semibold))
-                        .padding(.horizontal, 12).padding(.vertical, 7)
-                        .foregroundColor(on ? BoothTheme.plum : BoothTheme.cream)
-                        .background(Capsule().fill(on ? BoothTheme.cream : BoothTheme.plumPanel))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-}
-
-// MARK: - 3. Pick
+// MARK: - Pick
 
 struct PickView: View {
     @ObservedObject var model: BoothModel
     @State private var hovered: UUID?
 
     var body: some View {
-        let need = model.layout.count
-        VStack(spacing: 12) {
-            BoothHeader(title: "Pick your favourite \(need == 1 ? "photo" : "\(need)")",
-                        subtitle: "Click photos in the order you want them on the strip. \(model.picked.count) of \(need) picked.",
-                        back: { model.reset(to: .layout) })
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 14)], spacing: 14) {
-                    ForEach(model.shots) { shot in thumb(shot) }
+        BoothScreen(title: model.layout.count == 1 ? "Pick your favourite" : "Pick your favourite \(model.layout.count)",
+                    subtitle: "Click them in the order you want. \(model.picked.count) of \(model.layout.count) picked." + (model.picked.count < model.layout.count && !model.picked.isEmpty ? " Empty spots repeat your photos." : ""),
+                    back: { model.changeLayout() }) {
+            VStack(spacing: 10) {
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) { ForEach(model.shots) { thumb($0) } }.padding(5)
                 }
-                .padding(24)
+                if let m = model.message { Text(m).font(BoothTheme.rounded(12, .medium)).foregroundColor(BoothTheme.ink) }
+                HStack(spacing: 10) {
+                    if !model.uploading { BoothButton(title: "Retake all", symbol: "arrow.counterclockwise") { model.retakeAll() } }
+                    BoothButton(title: "Take one more", symbol: "camera") { model.takeOneMore() }
+                    BoothButton(title: "Add from my Mac", symbol: "photo.badge.plus") { model.choosePhotos() }
+                    Spacer()
+                    if model.busy { ProgressView().controlSize(.small) }
+                    BoothButton(title: "Next: decorate", symbol: "sparkles", primary: true) { model.goDecorate() }.opacity(model.picked.isEmpty ? 0.45 : 1)
+                }
             }
-            HStack(spacing: 12) {
-                BoothButton(title: "Retake all", symbol: "arrow.counterclockwise") { model.retakeAll() }
-                BoothButton(title: "Take one more", symbol: "camera") { model.takeOneMore() }
-                Spacer()
-                if model.picked.count != need {
-                    Text(model.picked.count < need ? "Pick \(need - model.picked.count) more" : "")
-                        .font(BoothTheme.rounded(14, .medium)).foregroundColor(BoothTheme.lilac)
-                }
-                BoothButton(title: "Next: decorate", symbol: "sparkles", primary: true) {
-                    if model.picked.count == need { model.goDecorate() }
-                }
-                .opacity(model.picked.count == need ? 1 : 0.45)
-            }
-            .padding(.horizontal, 24).padding(.bottom, 20)
         }
     }
 
     private func thumb(_ shot: BoothShot) -> some View {
         let order = model.picked.firstIndex(of: shot.id)
         return ZStack(alignment: .topLeading) {
-            Image(decorative: model.filtered(shot), scale: 1)
-                .resizable().aspectRatio(4.0 / 3.0, contentMode: .fit)
+            Image(decorative: model.filtered(shot), scale: 1).resizable().aspectRatio(4.0 / 3.0, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(order != nil ? BoothTheme.cream : Color.clear, lineWidth: 4))
-                .opacity(order == nil ? 0.6 : 1)
-            if let order {
-                Text("\(order + 1)")
-                    .font(BoothTheme.rounded(16, .heavy)).foregroundColor(BoothTheme.plum)
-                    .frame(width: 30, height: 30).background(Circle().fill(BoothTheme.cream))
-                    .padding(8)
-            }
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(order != nil ? BoothTheme.pink : .white, lineWidth: 4)).opacity(order == nil ? 0.65 : 1)
+            if let order { Text("\(order + 1)").font(BoothTheme.rounded(15, .heavy)).foregroundColor(.white).frame(width: 28, height: 28).background(Circle().fill(BoothTheme.pink)).padding(7) }
             if hovered == shot.id {
-                HStack {
-                    Spacer()
-                    Button { model.removeShot(shot.id) } label: {
-                        Image(systemName: "trash.fill").font(.system(size: 13))
-                            .foregroundColor(.white).frame(width: 30, height: 30)
-                            .background(Circle().fill(Color.black.opacity(0.55)))
-                    }
-                    .buttonStyle(.plain).help("Delete this photo")
-                }
-                .padding(8)
+                HStack { Spacer(); Button { model.removeShot(shot.id) } label: { Image(systemName: "trash.fill").font(.system(size: 12)).foregroundColor(.white).frame(width: 28, height: 28).background(Circle().fill(Color.black.opacity(0.55))) }.buttonStyle(.plain).help("Delete this photo") }.padding(7)
             }
         }
         .contentShape(Rectangle())
@@ -319,202 +304,115 @@ struct PickView: View {
     }
 }
 
-// MARK: - 4. Decorate and download
+// MARK: - Decorate
 
 struct DecorateView: View {
     @ObservedObject var model: BoothModel
+    @State var tab = 0
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                BoothHeader(title: "Make it yours", back: { model.backToPicking() })
-                StripCanvas(model: model).padding(24)
-            }
-            ScrollView { sidePanel.padding(20) }
-                .frame(width: 320)
-                .background(BoothTheme.plumPanel)
-        }
-    }
-
-    private var sidePanel: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            section("Frame") {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 10), count: 8), alignment: .leading, spacing: 10) {
-                    ForEach(FrameColor.all) { fc in
-                        Button { model.frameColor = fc } label: {
-                            Circle().fill(fc.color).frame(width: 26, height: 26)
-                                .overlay(Circle().stroke(model.frameColor == fc ? BoothTheme.cream : Color.white.opacity(0.2),
-                                                         lineWidth: model.frameColor == fc ? 3 : 1).padding(-3))
+        BoothScreen(title: "Make it yours", back: { model.backToPicking() }) {
+            HStack(spacing: 16) {
+                GeometryReader { geo in
+                    if let image = model.stripImage {
+                        let size = model.board.size, s = min(geo.size.width / size.width, geo.size.height / size.height)
+                        DecorCanvas(board: model.board, base: image, scale: s)
+                            .shadow(color: .black.opacity(0.3), radius: 9, y: 4)
+                            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                    }
+                }
+                VStack(spacing: 10) {
+                    BoothTabs(titles: ["Frame", "Backdrop", "Filter", "Decorate"], selected: tab) { tab = $0 }
+                    Group {
+                        switch tab {
+                        case 0: ScrollView { frame }
+                        case 1: BackdropGrid(selected: model.shots.first?.backdrop, columns: 3) { model.setBackdrop($0) }
+                        case 2: ScrollView { filters }
+                        default: ScrollView { DecorTools(board: model.board).padding(.trailing, 4) }
                         }
-                        .buttonStyle(.plain).help(fc.name)
-                    }
-                }
-                Toggle("Show the date", isOn: $model.showDate).toggleStyle(.switch)
-                    .font(BoothTheme.rounded(13, .medium)).foregroundColor(BoothTheme.cream)
-            }
-            section("Filter") {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], alignment: .leading, spacing: 8) {
-                    ForEach(BoothFilter.allCases) { f in
-                        let on = model.filter == f
-                        Button { model.filter = f } label: {
-                            Text(f.title).font(BoothTheme.rounded(13, .semibold))
-                                .frame(maxWidth: .infinity).padding(.vertical, 7)
-                                .foregroundColor(on ? BoothTheme.plum : BoothTheme.cream)
-                                .background(Capsule().fill(on ? BoothTheme.cream : BoothTheme.plumLine))
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            section("Stickers") {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(38), spacing: 6), count: 6), alignment: .leading, spacing: 6) {
-                    ForEach(BoothModel.stickerChoices, id: \.self) { e in
-                        Button { model.addSticker(e) } label: {
-                            Text(e).font(.system(size: 24)).frame(width: 38, height: 38)
-                                .background(RoundedRectangle(cornerRadius: 8).fill(BoothTheme.plumLine))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                if model.selectedSticker != nil {
-                    HStack(spacing: 8) {
-                        smallButton("Smaller", "minus.magnifyingglass") { model.resizeSelected(by: 0.8) }
-                        smallButton("Bigger", "plus.magnifyingglass") { model.resizeSelected(by: 1.25) }
-                        smallButton("Remove", "trash") { model.removeSelected() }
-                    }
-                } else {
-                    hint("Click a sticker to add it, then drag it where you like.")
-                }
-            }
-            section("Draw") {
-                Toggle("Pen", isOn: $model.penOn).toggleStyle(.switch)
-                    .font(BoothTheme.rounded(13, .medium)).foregroundColor(BoothTheme.cream)
-                HStack(spacing: 10) {
-                    ForEach(0..<BoothModel.penColors.count, id: \.self) { i in
-                        Button { model.penColor = i; model.penOn = true } label: {
-                            Circle().fill(Color(cgColor: BoothModel.penColors[i])).frame(width: 24, height: 24)
-                                .overlay(Circle().stroke(model.penColor == i ? BoothTheme.cream : Color.white.opacity(0.25),
-                                                         lineWidth: model.penColor == i ? 3 : 1).padding(-3))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                HStack(spacing: 8) {
-                    smallButton("Undo", "arrow.uturn.backward") { model.undoStroke() }
-                    smallButton("Clear", "xmark") { model.strokes.removeAll() }
-                }
-            }
-            VStack(alignment: .leading, spacing: 10) {
-                BoothButton(title: "Download photo", symbol: "arrow.down.circle.fill", primary: true) { model.savePhoto() }
-                BoothButton(title: "Download moving GIF", symbol: "photo.stack") { model.saveGIF() }
-                if let msg = model.savedMessage {
-                    Text(msg).font(BoothTheme.rounded(12, .medium)).foregroundColor(BoothTheme.lilac)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if model.lastSaved != nil {
-                        Button("Show in Finder") { model.showInFinder() }
-                            .buttonStyle(.link)
-                    }
-                }
-                Divider().background(BoothTheme.plumLine).padding(.vertical, 4)
-                BoothButton(title: "Take new photos", symbol: "camera") { model.reset(to: .layout) }
+                    }.frame(maxHeight: .infinity)
+                    if let m = model.message { Text(m).font(BoothTheme.rounded(11, .medium)).foregroundColor(BoothTheme.ink).fixedSize(horizontal: false, vertical: true) }
+                    BoothButton(title: model.busy ? "One moment…" : "Print", symbol: "printer.fill", primary: true) { model.printStrip() }.opacity(model.busy ? 0.5 : 1)
+                }.frame(width: 340)
             }
         }
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title.uppercased()).font(BoothTheme.rounded(11, .heavy)).kerning(1.5).foregroundColor(BoothTheme.lilac)
-            content()
+    private var frame: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 11) {
+                ForEach(FrameColor.all) { fc in
+                    Button { model.frameColor = fc } label: {
+                        Circle().fill(fc.color).frame(width: 27, height: 27).overlay(Circle().stroke(model.frameColor == fc ? BoothTheme.pink : BoothTheme.ink.opacity(0.2), lineWidth: model.frameColor == fc ? 3 : 1).padding(-2)).contentShape(Circle())
+                    }.buttonStyle(.plain).help(fc.name)
+                }
+            }.padding(4)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(FrameStyle.allCases) { s in
+                    Button { model.frameStyle = s } label: {
+                        VStack(spacing: 3) {
+                            Image(decorative: sample(s), scale: 1).resizable().scaledToFit().frame(height: 62).overlay(Rectangle().stroke(model.frameStyle == s ? BoothTheme.pink : .clear, lineWidth: 3))
+                            Text(s.title).font(BoothTheme.rounded(11, .bold)).foregroundColor(BoothTheme.ink).lineLimit(1)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+            Toggle(isOn: $model.showDate) { Text("Show the date").font(BoothTheme.rounded(13, .bold)).foregroundColor(BoothTheme.ink) }.toggleStyle(.switch).tint(BoothTheme.pink)
+        }
+    }
+    private func sample(_ s: FrameStyle) -> CGImage {
+        let sp = StripRenderer.spec(for: .square4), size = StripRenderer.size(for: sp)
+        return Paint.image(size.width, size.height, scale: 0.16) { c in
+            c.box(CGRect(origin: .zero, size: size), model.frameColor.cgColor); s.pattern(c, size, model.frameColor)
+            for i in 0..<4 { c.box(StripRenderer.cellRect(i, sp), Paint.hex(0xF7A9C0), radius: s.corner) }
+            s.trim(c, size, sp, model.frameColor)
         }
     }
 
-    private func hint(_ text: String) -> some View {
-        Text(text).font(BoothTheme.rounded(12)).foregroundColor(BoothTheme.lilac.opacity(0.9))
-    }
-
-    private func smallButton(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol).font(BoothTheme.rounded(12, .semibold))
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .foregroundColor(BoothTheme.cream)
-                .background(Capsule().fill(BoothTheme.plumLine))
-                .contentShape(Capsule())
+    private var filters: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
+            ForEach(BoothFilter.allCases) { f in
+                Button { model.filter = f } label: {
+                    Text(f.title).font(BoothTheme.rounded(14, .bold)).frame(maxWidth: .infinity, minHeight: 46)
+                        .foregroundColor(model.filter == f ? .white : BoothTheme.ink).background(RoundedRectangle(cornerRadius: 13).fill(model.filter == f ? BoothTheme.pink : Color.white)).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
         }
-        .buttonStyle(.plain)
     }
 }
 
-/// The strip with stickers you can drag and a pen you can draw with.
-struct StripCanvas: View {
-    @ObservedObject var model: BoothModel
-    @State private var drawing = false
+// MARK: - Keep it: download, or add to the album
 
+struct KeepView: View {
+    @ObservedObject var model: BoothModel
     var body: some View {
-        GeometryReader { geo in
-            if let image = model.stripImage {
-                let full = CGSize(width: image.width, height: image.height)
-                let scale = min(geo.size.width / full.width, geo.size.height / full.height)
-                let shown = CGSize(width: full.width * scale, height: full.height * scale)
-                ZStack(alignment: .topLeading) {
-                    Image(decorative: image, scale: 1).resizable()
-                        .frame(width: shown.width, height: shown.height)
-                        .onTapGesture { model.selectedSticker = nil }
-                    Canvas { ctx, _ in
-                        for s in model.strokes {
-                            guard let first = s.points.first else { continue }
-                            var p = Path()
-                            p.move(to: CGPoint(x: first.x * scale, y: first.y * scale))
-                            if s.points.count == 1 { p.addLine(to: CGPoint(x: first.x * scale + 0.1, y: first.y * scale)) }
-                            for pt in s.points.dropFirst() { p.addLine(to: CGPoint(x: pt.x * scale, y: pt.y * scale)) }
-                            ctx.stroke(p, with: .color(Color(cgColor: s.color)),
-                                       style: StrokeStyle(lineWidth: s.width * scale, lineCap: .round, lineJoin: .round))
-                        }
-                    }
-                    .frame(width: shown.width, height: shown.height)
-                    .allowsHitTesting(false)
-                    ForEach(model.stickers) { s in
-                        Text(s.emoji)
-                            .font(.system(size: s.size * scale))
-                            .rotationEffect(.degrees(s.rotation))
-                            .padding(4)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                                    .foregroundColor(model.selectedSticker == s.id ? BoothTheme.lilac : .clear)
-                            )
-                            .position(x: s.x * scale, y: s.y * scale)
-                            .gesture(
-                                DragGesture(minimumDistance: 0, coordinateSpace: .named("strip"))
-                                    .onChanged { v in
-                                        guard !model.penOn else { return }
-                                        model.selectedSticker = s.id
-                                        model.moveSticker(s.id, to: CGPoint(x: v.location.x / scale, y: v.location.y / scale))
-                                    }
-                            )
-                            .allowsHitTesting(!model.penOn)
-                    }
-                    if model.penOn {
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .frame(width: shown.width, height: shown.height)
-                            .gesture(
-                                DragGesture(minimumDistance: 0, coordinateSpace: .named("strip"))
-                                    .onChanged { v in
-                                        let p = CGPoint(x: v.location.x / scale, y: v.location.y / scale)
-                                        if drawing { model.extendStroke(to: p) } else { drawing = true; model.beginStroke(at: p) }
-                                    }
-                                    .onEnded { _ in drawing = false }
-                            )
-                            .onHover { inside in if inside { NSCursor.crosshair.push() } else { NSCursor.pop() } }
-                    }
-                }
-                .frame(width: shown.width, height: shown.height)
-                .coordinateSpace(name: "strip")
-                .clipped()
-                .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
-                .position(x: geo.size.width / 2, y: geo.size.height / 2)
+        VStack(spacing: 12) {
+            Text("Ta-da! It's gorgeous.").font(BoothTheme.rounded(23, .heavy)).foregroundColor(BoothTheme.ink)
+            HStack(spacing: 12) {
+                big("Download", "Save it on your Mac", "arrow.down.circle.fill") { model.downloadPhoto() }
+                big("Add to album", "A new page in your book", "book.fill") { model.addToAlbum() }
+            }
+            BoothButton(title: "Download as a moving GIF", symbol: "sparkles.tv", small: true) { if !model.busy { model.downloadGIF() } }
+            if let m = model.message { Text(m).font(BoothTheme.rounded(13, .medium)).foregroundColor(BoothTheme.ink).multilineTextAlignment(.center) }
+            if model.lastSaved != nil { Button("Show in Finder") { model.showInFinder() }.buttonStyle(.link) }
+            Divider()
+            HStack {
+                BoothButton(title: "Change it", symbol: "chevron.left", small: true) { model.backToDecorating() }
+                BoothButton(title: "Start again", symbol: "arrow.counterclockwise", small: true) { model.goHome() }
             }
         }
+        .padding(20)
+        .background(RoundedRectangle(cornerRadius: 24).fill(BoothTheme.blush).shadow(color: .black.opacity(0.35), radius: 16, y: 8))
+    }
+    private func big(_ t: String, _ s: String, _ icon: String, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            VStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 34))
+                Text(t).font(BoothTheme.rounded(17, .heavy))
+                Text(s).font(BoothTheme.rounded(11.5, .medium)).opacity(0.9)
+            }
+            .foregroundColor(.white).padding(14).frame(maxWidth: .infinity, minHeight: 122)
+            .background(RoundedRectangle(cornerRadius: 18).fill(BoothTheme.pink)).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 }
