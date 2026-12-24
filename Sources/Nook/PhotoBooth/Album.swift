@@ -35,7 +35,7 @@ enum AlbumTheme: String, Codable, CaseIterable, Identifiable {
     /// The paper of page n.
     func paper(_ c: CGContext, _ n: Int) {
         let W = AlbumArt.size.width, H = AlbumArt.size.height
-        let p = BackdropPainter(c, seed: UInt64(n * 7 + 3))
+        let p = ScenePainter(c, seed: UInt64(n * 7 + 3))
         func fill(_ a: UInt32, _ b: UInt32) { c.gradient(CGRect(x: 0, y: 0, width: W, height: H), [Paint.hex(a), Paint.hex(b)]) }
         switch self {
         case .sweetheart:
@@ -103,10 +103,10 @@ enum AlbumArt {
         switch book.theme {
         case .sweetheart: c.bow(mid, 262, 230, foil)
         case .scrapbook: c.picture(DecorArt.sticker("camera"), in: CGRect(x: mid - 130, y: 140, width: 260, height: 260))
-        case .garden: let p = BackdropPainter(c, seed: 2); p.garland((0..<9).map { let a = CGFloat($0) / 8 * .pi; return CGPoint(x: mid - cos(a) * 200, y: 330 - sin(a) * 110) }, [0xF2A7B5, 0xFFFFFF, 0xF7D9C8], size: 32, leaves: 0x86A877)
-        case .starry: BackdropPainter(c, seed: 2).crescent(mid - 20, 260, 86, light ? 0x9B6B35 : 0xF6DDA4); for (x, y, r) in [(CGFloat(110), CGFloat(-60), CGFloat(24)), (150, 30, 16), (-150, -40, 18)] { c.star(mid + x, 260 + y, r, foil, points: 4, inner: 0.25) }
+        case .garden: let p = ScenePainter(c, seed: 2); p.garland((0..<9).map { let a = CGFloat($0) / 8 * .pi; return CGPoint(x: mid - cos(a) * 200, y: 330 - sin(a) * 110) }, [0xF2A7B5, 0xFFFFFF, 0xF7D9C8], size: 32, leaves: 0x86A877)
+        case .starry: ScenePainter(c, seed: 2).crescent(mid - 20, 260, 86, light ? 0x9B6B35 : 0xF6DDA4); for (x, y, r) in [(CGFloat(110), CGFloat(-60), CGFloat(24)), (150, 30, 16), (-150, -40, 18)] { c.star(mid + x, 260 + y, r, foil, points: 4, inner: 0.25) }
         case .winter: for k in 0..<6 { let a = CGFloat(k) / 6 * .pi * 2, u = CGPoint(x: cos(a), y: sin(a)); c.line([CGPoint(x: mid, y: 262), CGPoint(x: mid + u.x * 112, y: 262 + u.y * 112)], foil, 11); for d in [CGFloat(-0.7), 0.7] { c.line([CGPoint(x: mid + u.x * 64, y: 262 + u.y * 64), CGPoint(x: mid + u.x * 64 + cos(a + d) * 42, y: 262 + u.y * 64 + sin(a + d) * 42)], foil, 9) } }
-        case .party: for (dx, col) in [(CGFloat(-86), UInt32(0xFFB7CB)), (86, 0xA9DDF5), (0, 0xFFD36B)] { BackdropPainter(c, seed: 1).balloon(mid + dx, 220 + abs(dx) * 0.4, 70, col, string: true) }
+        case .party: for (dx, col) in [(CGFloat(-86), UInt32(0xFFB7CB)), (86, 0xA9DDF5), (0, 0xFFD36B)] { ScenePainter(c, seed: 1).balloon(mid + dx, 220 + abs(dx) * 0.4, 70, col, string: true) }
         }
         // Title, wrapped and shrunk to fit
         func words(_ s: String, _ font: NSFont, _ r: CGRect) -> CGFloat {
@@ -345,10 +345,10 @@ struct AlbumView: View {
 
     static let table: CGImage = Paint.image(1400, 900) { c in
         c.saveGState(); c.scaleBy(x: 1400 / 960, y: 900 / 720)
-        let p = BackdropPainter(c, seed: 11); p.planks(0xA8754C, count: 7, gap: 0x4A2E1B); p.c.glow(430, 300, 620, Paint.hex(0xFFD9A0, 0.35)); p.vignette(0.45)
+        let p = ScenePainter(c, seed: 11); p.planks(0xA8754C, count: 7, gap: 0x4A2E1B); p.c.glow(430, 300, 620, Paint.hex(0xFFD9A0, 0.35)); p.vignette(0.45)
         c.restoreGState()
         c.picture(DecorArt.sticker("☕️"), in: CGRect(x: 20, y: 20, width: 130, height: 130))
-        for (x, y) in [(CGFloat(60), CGFloat(760)), (130, 820), (40, 850)] { BackdropPainter(c, seed: 3).rose(x, y, 34, 0xE8837A) }
+        for (x, y) in [(CGFloat(60), CGFloat(760)), (130, 820), (40, 850)] { ScenePainter(c, seed: 3).rose(x, y, 34, 0xE8837A) }
     }
 
     var body: some View {

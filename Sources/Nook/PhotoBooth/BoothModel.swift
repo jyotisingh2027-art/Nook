@@ -218,8 +218,8 @@ final class BoothModel: ObservableObject {
     func finished(_ s: BoothShot, plus dt: Double = 0) -> CGImage {
         var img = CIImage(cgImage: s.raw)
         let box = img.extent
-        if let wall = Backdrop.find(s.backdrop), let mask = masks[s.id] {
-            img = Cutout.blend(img, mask, wall.frame(at: s.time + dt))
+        if let wall = Backdrop.find(s.backdrop)?.picture, let mask = masks[s.id] {
+            img = Cutout.blend(img, mask, wall)
         }
         let out = ci.createCGImage(filter.apply(img), from: box) ?? s.raw
         return s.snow ? snow.bake(into: out, at: s.time + dt) : out

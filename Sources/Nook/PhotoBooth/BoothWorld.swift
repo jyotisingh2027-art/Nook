@@ -459,7 +459,7 @@ final class BoothWorld {
         // Back wall with clouds and hearts, above the console
         let paper = Paint.image(1150, 900) { c in
             c.gradient(CGRect(x: 0, y: 0, width: 1150, height: 900), [Paint.hex(0xF9AFC6), Paint.hex(0xFFC9D8)])
-            let p = BackdropPainter(c, seed: 4)
+            let p = ScenePainter(c, seed: 4)
             for (x, y, s) in [(CGFloat(70), CGFloat(120), CGFloat(44)), (1080, 110, 48), (60, 560, 40), (1096, 600, 44)] { p.cloud(x, y, s, 0xFFFFFF, 0.9) }
             for i in 0..<30 { c.heart(p.r(0, 1150), p.r(0, 900), p.r(12, 24), Paint.hex(i.isMultiple(of: 2) ? 0xFFFFFF : 0xF27FA3, 0.65)) }
         }

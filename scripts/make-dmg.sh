@@ -30,6 +30,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$STAGE/.background"
 cp "$BIN" "$APP/Contents/MacOS/Nook"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp -R Resources/Wallpapers "$APP/Contents/Resources/Wallpapers"
+cp -R Resources/Backdrops "$APP/Contents/Resources/Backdrops"
 iconutil -c icns Resources/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 xattr -cr "$APP"
 codesign --force --sign - "$APP" >/dev/null

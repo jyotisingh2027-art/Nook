@@ -101,8 +101,8 @@ final class BoothCamera: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         lock.unlock()
 
         var scene = raw
-        if let wall, let mask = Cutout.mask(of: raw, with: cutout) {
-            scene = Cutout.blend(raw, mask, wall.frame(at: Date().timeIntervalSince(Cutout.clock), width: 720))
+        if let wall = wall?.picture, let mask = Cutout.mask(of: raw, with: cutout) {
+            scene = Cutout.blend(raw, mask, wall)
         }
         let shown = filter.apply(scene)
         let scale = min(1, 720 / max(1, raw.extent.width))
@@ -142,7 +142,7 @@ final class BoothCamera: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
 /// Finds the people in a picture and puts a backdrop behind them. All done on the Mac by macOS itself.
 enum Cutout {
-    /// Backdrops move to this clock, so the photo matches what you saw on the screen.
+    /// The snow falls to this clock, so the photo matches what you saw on the screen.
     static let clock = Date()
 
     static func mask(of image: CIImage, with request: VNGeneratePersonSegmentationRequest) -> CIImage? {

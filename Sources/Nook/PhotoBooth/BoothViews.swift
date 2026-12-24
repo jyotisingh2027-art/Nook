@@ -166,23 +166,44 @@ struct BackdropGrid: View {
     let pick: (String?) -> Void
     @State private var group = Backdrop.Group.party
 
+    /// One long page with a heading for each category; the little pictures on top jump to one.
     var body: some View {
-        VStack(spacing: 8) {
-            BoothTabs(titles: Backdrop.Group.allCases.map(\.rawValue), selected: Backdrop.Group.allCases.firstIndex(of: group)!) { group = Backdrop.Group.allCases[$0] }
-            ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
-                    tile(nil, "My own room", selected == nil)
-                    ForEach(Backdrop.all.filter { $0.group == group }) { b in tile(b, b.title, selected == b.id) }
-                }.padding(3)
+        ScrollViewReader { page in
+            VStack(spacing: 8) {
+                HStack(spacing: 2) {
+                    ForEach(Backdrop.Group.allCases) { g in
+                        Button { group = g; withAnimation(.easeInOut(duration: 0.3)) { page.scrollTo(g.id, anchor: .top) } } label: {
+                            Text(g.emoji).font(.system(size: 15)).frame(maxWidth: .infinity).padding(.vertical, 5)
+                                .background(Capsule().fill(group == g ? BoothTheme.pink.opacity(0.45) : .clear)).contentShape(Capsule())
+                        }.buttonStyle(.plain).help(g.title).accessibilityLabel(g.title)
+                    }
+                }.padding(3).background(Capsule().fill(Color.white.opacity(0.85)))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        grid { tile(nil, "My own room", selected == nil) }
+                        ForEach(Backdrop.Group.allCases) { g in
+                            Text("\(g.emoji)  \(g.title)").font(BoothTheme.rounded(14, .heavy)).foregroundColor(BoothTheme.ink)
+                                .padding(.top, 8).id(g.id)
+                            grid { ForEach(Backdrop.all.filter { $0.group == g }) { b in tile(b, b.title, selected == b.id).id(b.id) } }
+                        }
+                    }.padding(3)
+                }
+            }
+            .onAppear {
+                guard let b = Backdrop.find(selected) else { return }
+                group = b.group
+                DispatchQueue.main.async { page.scrollTo(b.group.id, anchor: .top) }
             }
         }
-        .onAppear { if let g = Backdrop.find(selected)?.group { group = g } }
+    }
+    private func grid<V: View>(@ViewBuilder _ tiles: () -> V) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8, content: tiles)
     }
     private func tile(_ b: Backdrop?, _ title: String, _ on: Bool) -> some View {
         Button { pick(b?.id) } label: {
             VStack(spacing: 3) {
                 ZStack {
-                    if let b { Image(decorative: b.thumbnail, scale: 1).resizable() } else { Color.white; Image(systemName: "house").font(.system(size: 22)).foregroundColor(BoothTheme.pink) }
+                    if let b { if let i = b.thumbnail { Image(decorative: i, scale: 1).resizable() } } else { Color.white; Image(systemName: "house").font(.system(size: 22)).foregroundColor(BoothTheme.pink) }
                 }
                 .aspectRatio(4.0 / 3.0, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 9))
                 .overlay(RoundedRectangle(cornerRadius: 9).stroke(on ? BoothTheme.pink : .white, lineWidth: 3))

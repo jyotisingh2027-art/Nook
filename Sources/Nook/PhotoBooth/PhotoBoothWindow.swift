@@ -91,7 +91,7 @@ extension PhotoBoothPreview {
             wait(1); busy("walking", 3); snap("live-walk"); wait(4)
             print("walked in: \(model.stage == .home)")
             busy("just arrived", 1.5); busy("standing still", 3)
-            model.preview(.decorating, photos: [Backdrop.all[0].frame(at: 1), Backdrop.all[1].frame(at: 1)])
+            model.preview(.decorating, photos: Backdrop.all.prefix(2).compactMap(\.picture))
             wait(0.5); model.printStrip()
             wait(3.4); snap("live-tray"); wait(3)
             print("printed: \(model.stage == .done)"); snap("live-hold")
@@ -99,7 +99,7 @@ extension PhotoBoothPreview {
             model.backToDecorating(); wait(0.3); print("back to decorating: \(model.stage == .decorating)")
             if let i = CommandLine.arguments.firstIndex(of: "--test-photobooth"), i + 2 < CommandLine.arguments.count {
                 model.goHome(); model.start(uploading: true)
-                model.addPhotos([URL(fileURLWithPath: CommandLine.arguments[i + 2])]); model.setBackdrop("holi"); wait(3)
+                model.addPhotos([URL(fileURLWithPath: CommandLine.arguments[i + 2])]); model.setBackdrop("holi-colours"); wait(3)
                 model.goDecorate(); wait(0.3)
                 if let img = model.stripImage { _ = BoothSaver.writePNG(img, to: URL(fileURLWithPath: folder).appendingPathComponent("upload.png")) }
                 print("uploaded photo with backdrop: \(model.stripImage != nil && !model.busy && model.message == nil)")
@@ -128,11 +128,11 @@ enum PhotoBoothPreview {
         world.pose(1)
         let still = look()
 
-        var photos = ["birthday", "diwali", "christmas", "roses", "beach", "letsparty"].compactMap { Backdrop.find($0)?.frame(at: 2) }
+        var photos = ["pink-birthday", "diwali-diyas", "christmas-tree", "red-roses", "surf-beach", "lets-party"].compactMap { Backdrop.find($0)?.picture }
         if let i = CommandLine.arguments.firstIndex(of: "--render-photobooth"), i + 2 < CommandLine.arguments.count, let own = Cutout.open(URL(fileURLWithPath: CommandLine.arguments[i + 2])) {
             photos.insert(own, at: 0)
-            if let m = Cutout.fineMask(of: own), let wall = Backdrop.find("birthday") {
-                let c = Cutout.blend(CIImage(cgImage: own), m, wall.frame(at: 2))
+            if let m = Cutout.fineMask(of: own), let wall = Backdrop.find("pink-birthday")?.picture {
+                let c = Cutout.blend(CIImage(cgImage: own), m, wall)
                 if let out = CIContext().createCGImage(c, from: c.extent) { save(out, "cutout") }
             }
         }

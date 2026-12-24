@@ -12,6 +12,7 @@ APP_TMP="$STAGE/Nook.app"
 mkdir -p "$APP_TMP/Contents/MacOS" "$APP_TMP/Contents/Resources"
 cp .build/release/Nook "$APP_TMP/Contents/MacOS/Nook"
 cp Resources/Info.plist "$APP_TMP/Contents/Info.plist"
+cp -R Resources/Backdrops "$APP_TMP/Contents/Resources/Backdrops"
 if [ -d Resources/Wallpapers ]; then cp -R Resources/Wallpapers "$APP_TMP/Contents/Resources/Wallpapers"; fi
 iconutil -c icns Resources/AppIcon.iconset -o "$APP_TMP/Contents/Resources/AppIcon.icns"
 xattr -cr "$APP_TMP"

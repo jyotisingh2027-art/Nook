@@ -109,7 +109,7 @@ Open the Nook menu and choose Pause Game or End Game. For Ski Run, press Esc or 
 Click the eyes in the menu bar and choose Photo Booth. You walk up to the booth, the curtain opens and you step inside (click to skip the walk). Choose Take photos, pick a layout and a backdrop, then press Start. Each photo has a 3-second countdown. The booth takes a few extra photos so you can pick your favourites.
 
 **What are backdrops?**
-Party walls that appear behind you: birthdays, weddings, Diwali, Holi, Eid, Christmas, Halloween, Lunar New Year and many more. Most of them move while you pose. You can also change the backdrop after the photos are taken. Even, bright light on your face gives the neatest edges.
+Pictures that appear behind you: 108 of them in 8 categories, from birthdays, Christmas, Diwali, Holi and Eid to weddings, nature, travel and cosy rooms. You can also change the backdrop after the photos are taken. Even, bright light on your face gives the neatest edges.
 
 **Can I use photos I already have?**
 Yes. Choose Use my photos in the booth and pick pictures from your Mac. You can add a frame, stickers and a backdrop to them too. Backdrops need a person in the photo.
