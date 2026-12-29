@@ -10,7 +10,7 @@ final class OverlayController: WindowTrackerObserver {
         let scene: SeasonScene
     }
 
-    private let season: Season
+    private var season: Season
     private let tracker = WindowTracker()
     private var overlays: [Overlay] = []
     private var retired: [Overlay] = []        // kept alive briefly so SpriteKit can wind down safely
@@ -50,6 +50,8 @@ final class OverlayController: WindowTrackerObserver {
         overlays.forEach { $0.scene.brushAllSnowOff() }
     }
 
+    func showRainbow() { overlays.forEach { $0.scene.showRainbow() } }
+
     // MARK: - Overlays
 
     private func currentSignature() -> [CGRect] {
@@ -65,10 +67,12 @@ final class OverlayController: WindowTrackerObserver {
 
     private func buildOverlays() {
         overlays.forEach(teardown)
+        let old = overlays.map(\.window)
         retired.append(contentsOf: overlays)
         overlays.removeAll()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-            self?.retired.removeAll()
+            self?.retired.removeAll { o in old.contains { $0 === o.window } }
+            for w in old { w.isReleasedWhenClosed = false; w.contentView = nil; w.close() }
         }
         screenSignature = currentSignature()
         dockRect = DockInfo.dockRect()
@@ -182,12 +186,20 @@ final class OverlayController: WindowTrackerObserver {
     // MARK: - Run state
 
     private func applySettings() {
+        // A different season was picked: put its scene on every screen.
+        let choice = Settings.shared.season
+        if choice.rawValue != season.id {
+            season = choice.make()
+            buildOverlays()
+        }
         let amount = Settings.shared.snowAmount
         for o in overlays {
             o.scene.snowDensity = amount.density
             o.scene.snowSpeed = amount.speed
             o.scene.snowBuildUp = amount.buildUp
-            o.scene.fogLevel = Settings.shared.fogAmount.level
+            o.scene.fogLevel = (choice == .monsoon ? Settings.shared.mistAmount : Settings.shared.fogAmount).level
+            o.scene.rainAmount = Settings.shared.rainAmount
+            o.scene.thunderOn = Settings.shared.lightningOn
             o.scene.giftLayer.isActive = giftsOn
             o.scene.snowballLayer.isActive = snowballsOn
             o.scene.giftLayer.isFrozen = Settings.shared.gamePaused

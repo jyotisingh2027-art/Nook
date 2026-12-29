@@ -36,6 +36,16 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-move"), i + 1 < Comman
     exit(0)
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--render-monsoon"), i + 1 < CommandLine.arguments.count {
+    MonsoonPreview.render(to: CommandLine.arguments[i + 1])
+    exit(0)
+}
+
+if CommandLine.arguments.contains("--test-seasons") {
+    MonsoonPreview.testSwitching()
+    exit(0)
+}
+
 if let i = CommandLine.arguments.firstIndex(of: "--render-menu"), i + 1 < CommandLine.arguments.count {
     StatusMenuController.renderMenu(to: CommandLine.arguments[i + 1])
     exit(0)

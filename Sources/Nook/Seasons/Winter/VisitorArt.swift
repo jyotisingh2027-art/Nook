@@ -10,7 +10,7 @@ enum VisitorArt {
 
     // MARK: - Drawing helpers
 
-    private static func texture(_ w: CGFloat, _ h: CGFloat, _ draw: (CGContext) -> Void) -> SKTexture {
+    static func texture(_ w: CGFloat, _ h: CGFloat, _ draw: (CGContext) -> Void) -> SKTexture {
         let s: CGFloat = 3   // extra detail so they stay sharp when shown larger
         let ctx = CGContext(data: nil, width: Int(w * s), height: Int(h * s), bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -23,12 +23,12 @@ enum VisitorArt {
         return t
     }
 
-    private static func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
+    static func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
         CGColor(red: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255,
                 blue: CGFloat(hex & 0xff) / 255, alpha: a)
     }
 
-    private static func ellipse(_ ctx: CGContext, _ c: CGPoint, _ w: CGFloat, _ h: CGFloat, _ color: CGColor, rotate: CGFloat = 0) {
+    static func ellipse(_ ctx: CGContext, _ c: CGPoint, _ w: CGFloat, _ h: CGFloat, _ color: CGColor, rotate: CGFloat = 0) {
         ctx.saveGState()
         ctx.translateBy(x: c.x, y: c.y)
         ctx.rotate(by: rotate)
@@ -37,14 +37,14 @@ enum VisitorArt {
         ctx.restoreGState()
     }
 
-    private static func line(_ ctx: CGContext, _ a: CGPoint, _ b: CGPoint, _ width: CGFloat, _ color: CGColor) {
+    static func line(_ ctx: CGContext, _ a: CGPoint, _ b: CGPoint, _ width: CGFloat, _ color: CGColor) {
         ctx.setStrokeColor(color)
         ctx.setLineWidth(width)
         ctx.move(to: a); ctx.addLine(to: b)
         ctx.strokePath()
     }
 
-    private static func point(_ from: CGPoint, length: CGFloat, angle: CGFloat) -> CGPoint {
+    static func point(_ from: CGPoint, length: CGFloat, angle: CGFloat) -> CGPoint {
         // angle 0 = straight down, positive = forward (to the right)
         CGPoint(x: from.x + sin(angle) * length, y: from.y - cos(angle) * length)
     }

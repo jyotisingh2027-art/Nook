@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PowerMonitor.shared.start()
         Analytics.shared.start()
         WallpaperManager.shared.start()
-        overlay = OverlayController(season: WinterSeason())
+        overlay = OverlayController(season: Settings.shared.season.make())
         overlay.start()
         NewYearCelebration.shared.start()
         LoginItem.turnOnFirstTime()

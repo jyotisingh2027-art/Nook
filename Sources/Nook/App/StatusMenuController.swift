@@ -23,17 +23,18 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             }
             print(name + ":", me.menu.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title))
         }
-        let steps: [(Double, () -> Void)] = [(0.8, { look("closed") }), (0.9, { me.seasonRow?.onClick() }), (1.6, { look("open") }),
-                                             (1.7, { me.seasonRow?.onClick() }), (2.4, { look("closed-again"); me.menu.cancelTracking() })]
+        let steps: [(Double, () -> Void)] = [(0.8, { look("closed") }), (0.9, { me.seasons[Settings.shared.season]?.row.onClick() }), (1.6, { look("open") }),
+                                             (1.7, { me.seasons[Settings.shared.season]?.row.onClick() }), (2.4, { look("closed-again"); me.menu.cancelTracking() })]
         for (delay, step) in steps { RunLoop.main.add(Timer(timeInterval: delay, repeats: false) { _ in step() }, forMode: .common) }
         me.menu.popUp(positioning: nil, at: NSPoint(x: 300, y: 850), in: nil)
     }
     private let overlay: OverlayController
     private let menu = NSMenu()
-    private var seasonRow: SeasonRowView?
-    private var drawer: [NSMenuItem] = []
+    /// Each season that's ready: its row, the options that slide out under it, and its Pause item.
+    private struct SeasonPart { let row: SeasonRowView; let item: NSMenuItem; let drawer: [NSMenuItem]; let pause: NSMenuItem }
+    private var seasons: [SeasonChoice: SeasonPart] = [:]
     private var drawerTimer: Timer?
-    private var openDrawerNext = false
+    private var openDrawerNext: SeasonChoice?
 
     init(overlay: OverlayController) {
         self.overlay = overlay
@@ -103,8 +104,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         // First the things that work all year: games, photos, wallpaper and decorations.
-        // Snow, fog and the rest of winter are gathered in `winter` and listed under its heading below.
-        let winter = NSMenu()
+        // Each season's own things are gathered in `winter` and `monsoon`, and listed under their headings below.
+        let winter = NSMenu(), monsoon = NSMenu()
         func icon(_ symbol: String) -> NSImage? { NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
 
         // Play Game
@@ -168,7 +169,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             if stats.impsShooed + stats.giftsStolen > 0 {
                 lines.append("Yeti: chased off \(stats.impsShooed)   ·   gifts stolen \(stats.giftsStolen)")
             }
-            if settings.isPaused { lines.append("Resume the snow to keep playing") }
+            if settings.isPaused { lines.append("Resume the \(settings.season.weather.lowercased()) to keep playing") }
             addInfo(lines, to: menu)
         }
 
@@ -184,7 +185,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 "Click a snowman to throw. Hold ⌥ Option and click to throw anywhere.",
                 "Click an incoming snowball to swat it away."
             ]
-            if settings.isPaused { lines.append("Resume the snow to keep playing") }
+            if settings.isPaused { lines.append("Resume the \(settings.season.weather.lowercased()) to keep playing") }
             addInfo(lines, to: menu)
         }
 
@@ -270,6 +271,31 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         decoItem.image = icon("gift.fill")
         menu.addItem(decoItem)
 
+        // Rain amount and mist
+        func levels(_ title: String, _ symbol: String, _ choices: [(String, String, Bool)], _ action: Selector) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: ""), sub = NSMenu()
+            for (name, value, on) in choices {
+                let i = NSMenuItem(title: name, action: action, keyEquivalent: "")
+                i.target = self; i.representedObject = value; i.state = on ? .on : .off
+                sub.addItem(i)
+            }
+            item.image = icon(symbol); item.submenu = sub
+            return item
+        }
+        func option(_ title: String, _ symbol: String, _ action: Selector, on: Bool? = nil, enabled: Bool = true) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self; item.image = icon(symbol); item.isEnabled = enabled
+            if let on { item.state = on ? .on : .off }
+            return item
+        }
+        monsoon.addItem(levels("Rain Amount", "cloud.heavyrain.fill", RainAmount.allCases.map { ($0.title, $0.rawValue, $0 == settings.rainAmount) }, #selector(pickRain(_:))))
+        monsoon.addItem(levels("Mist", "cloud.fog.fill", FogAmount.allCases.map { ($0.title, $0.rawValue, $0 == settings.mistAmount) }, #selector(pickMist(_:))))
+        monsoon.addItem(option("Shake Water Off Windows", "drop.fill", #selector(clearSnow), enabled: !settings.isPaused))
+        if !DockInfo.canMeasureExactly { monsoon.addItem(option("Fit Dock Rain Exactly…", "dock.rectangle", #selector(fitDockSnow))) }
+        monsoon.addItem(option("Lightning", "cloud.bolt.fill", #selector(toggleLightning), on: settings.lightningOn))
+        monsoon.addItem(option("Rainy Visitors (frogs, ducks, paper boats, peacock)", "tortoise.fill", #selector(toggleRainVisitors), on: settings.rainVisitorsOn))
+        monsoon.addItem(option("Show a Rainbow", "rainbow", #selector(showRainbow), enabled: !settings.isPaused))
+
         // Snow amount
         let amountItem = NSMenuItem(title: "Snow Amount", action: nil, keyEquivalent: "")
         let amountMenu = NSMenu()
@@ -327,41 +353,46 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             winter.addItem(fireworks)
         }
 
-        let pause = NSMenuItem(title: settings.isPaused ? "Resume Snow" : "Pause Snow", action: #selector(togglePause), keyEquivalent: "")
-        pause.target = self
-        pause.image = NSImage(systemSymbolName: settings.isPaused ? "play.fill" : "pause.fill", accessibilityDescription: nil)
-        winter.addItem(pause)
+        // Pausing stops whichever weather is on.
+        var pauses: [SeasonChoice: NSMenuItem] = [:]
+        for (season, list) in [(SeasonChoice.winter, winter), (.monsoon, monsoon)] {
+            let pause = option("", "", #selector(togglePause))
+            pauses[season] = pause
+            list.addItem(pause)
+        }
 
         menu.addItem(.separator())
-        // The seasons. Winter (the season that's on) shows its options right underneath; the
-        // other seasons are listed after it, greyed out until they're ready.
-        for season in SeasonChoice.allCases {
-            let item = NSMenuItem(title: season.isAvailable ? season.title : "\(season.title) (coming soon)",
-                                  action: nil, keyEquivalent: "")
+
+        // The seasons. The ones that are ready come first, each with its options folded away underneath;
+        // the others are listed after, greyed out until they're built.
+        seasons = [:]
+        let ordered = SeasonChoice.allCases.filter(\.isAvailable) + SeasonChoice.allCases.filter { !$0.isAvailable }
+        for season in ordered {
+            let item = NSMenuItem(title: season.isAvailable ? season.title : "\(season.title) (coming soon)", action: nil, keyEquivalent: "")
             item.image = NSImage(systemSymbolName: season.symbol, accessibilityDescription: nil)
-            if season == .winter {
-                item.attributedTitle = NSAttributedString(string: season.title,
-                                                          attributes: [.font: NSFont.menuFont(ofSize: 0).withWeight(.semibold)])
-                item.action = #selector(seasonHeader)
-                item.target = self
-                item.state = .on
-                let row = SeasonRowView(title: season.title, symbol: season.symbol)
-                row.onClick = { [weak self] in self?.toggleDrawer() }
-                item.view = row
-                seasonRow = row
-                menu.addItem(item)
-                drawer = winter.items
-                for option in winter.items {
-                    winter.removeItem(option)
-                    option.indentationLevel = 1
-                    menu.addItem(option)
-                }
-                menu.addItem(.separator())
-            } else {
+            guard let pause = pauses[season] else {
+                if menu.items.last?.isEnabled == true, menu.items.last?.isSeparatorItem == false { menu.addItem(.separator()) }
                 item.isEnabled = false
                 menu.addItem(item)
+                continue
             }
+            item.action = #selector(seasonHeader(_:))
+            item.target = self
+            item.representedObject = season.rawValue
+            let row = SeasonRowView(title: season.title, symbol: season.symbol)
+            row.onClick = { [weak self] in self?.clickSeason(season) }
+            item.view = row
+            menu.addItem(item)
+            let list = season == .monsoon ? monsoon : winter
+            let drawer = list.items
+            for option in drawer {
+                list.removeItem(option)
+                option.indentationLevel = 1
+                menu.addItem(option)
+            }
+            seasons[season] = SeasonPart(row: row, item: item, drawer: drawer, pause: pause)
         }
+        markSeasons()
 
         menu.addItem(.separator())
         let help = NSMenuItem(title: "Help", action: #selector(openHelp), keyEquivalent: "")
@@ -376,24 +407,54 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         quit.target = self
         menu.addItem(quit)
 
-        // Keep the menu as wide as it is with winter open, so it doesn't jump sideways.
+        // Keep the menu as wide as it is with a season open, so it doesn't jump sideways.
         menu.minimumWidth = menu.size.width
-        seasonRow?.isOpen = openDrawerNext
-        for i in drawer { i.isHidden = !openDrawerNext }
-        openDrawerNext = false
+        for (season, part) in seasons {
+            part.row.isOpen = season == openDrawerNext
+            for i in part.drawer { i.isHidden = season != openDrawerNext }
+        }
+        openDrawerNext = nil
     }
 
-    // MARK: The Winter drawer
+    // MARK: The season drawers
 
-    /// Winter's options slide down under its row when it's clicked, and fold away on the next click.
-    private func toggleDrawer() {
-        guard let row = seasonRow else { return }
-        row.isOpen.toggle()
+    /// Ticks the season that's on, and says what Pause will stop.
+    private func markSeasons() {
+        let settings = Settings.shared
+        for (season, part) in seasons {
+            part.row.isOn = season == settings.season
+            part.item.state = part.row.isOn ? .on : .off
+            part.pause.title = (settings.isPaused ? "Resume " : "Pause ") + season.weather
+            part.pause.image = NSImage(systemSymbolName: settings.isPaused ? "play.fill" : "pause.fill", accessibilityDescription: nil)
+        }
+    }
+
+    /// Puts a season on the desktop. If the weather was paused it starts again, so you see what you picked.
+    private func pick(_ season: SeasonChoice) {
+        guard Settings.shared.season != season else { return }
+        Settings.shared.season = season
+        if Settings.shared.isPaused { Settings.shared.isPaused = false }
+        Analytics.shared.send("Setting.season", ["season": season.rawValue])
+        for part in seasons.values { part.drawer.forEach { $0.isEnabled = true } }
+        markSeasons()
+    }
+
+    /// Clicking a season turns it on and slides its options out; clicking it again folds them away.
+    private func clickSeason(_ season: SeasonChoice) {
+        let isNew = Settings.shared.season != season
+        pick(season)
+        for (s, part) in seasons { part.row.isOpen = s == season && (isNew || !part.row.isOpen) }
         drawerTimer?.invalidate()
         let timer = Timer(timeInterval: 0.025, repeats: true) { [weak self] timer in
-            guard let self, let row = self.seasonRow else { timer.invalidate(); return }
-            let next = row.isOpen ? self.drawer.first { $0.isHidden } : self.drawer.last { !$0.isHidden }
-            if let next { next.isHidden = !row.isOpen } else { timer.invalidate() }
+            var moved = false
+            for part in self?.seasons.values.map({ $0 }) ?? [] {
+                let open = part.row.isOpen
+                if let next = open ? part.drawer.first(where: { $0.isHidden }) : part.drawer.last(where: { !$0.isHidden }) {
+                    next.isHidden = !open
+                    moved = true
+                }
+            }
+            if !moved { timer.invalidate() }
         }
         drawerTimer = timer
         RunLoop.main.add(timer, forMode: .common)      // menus only run timers in the common modes
@@ -401,7 +462,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     func menuDidClose(_ menu: NSMenu) { drawerTimer?.invalidate() }
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
-        DispatchQueue.main.async { [weak self] in self?.seasonRow?.needsDisplay = true }
+        DispatchQueue.main.async { [weak self] in self?.seasons.values.forEach { $0.row.needsDisplay = true } }
     }
 
     /// Grey, non-clickable lines that show a mode's score and controls.
@@ -424,10 +485,36 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     }
 
     /// Pressing Return on the season's row closes the menu, so open it again with the drawer out.
-    @objc private func seasonHeader() {
-        openDrawerNext = !(seasonRow?.isOpen ?? false)
+    @objc private func seasonHeader(_ sender: NSMenuItem) {
+        guard let season = SeasonChoice(rawValue: sender.representedObject as? String ?? "") else { return }
+        openDrawerNext = seasons[season]?.row.isOpen == true ? nil : season
+        pick(season)
         DispatchQueue.main.async { [weak self] in self?.showMenu() }
     }
+
+    @objc private func pickRain(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let amount = RainAmount(rawValue: raw) else { return }
+        Settings.shared.rainAmount = amount
+        Analytics.shared.send("Setting.rainAmount", ["level": amount.rawValue])
+    }
+
+    @objc private func pickMist(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
+        Settings.shared.mistAmount = amount
+        Analytics.shared.send("Setting.mist", ["level": amount.rawValue])
+    }
+
+    @objc private func toggleLightning() {
+        Settings.shared.lightningOn.toggle()
+        Analytics.shared.send("Setting.lightning", ["on": Settings.shared.lightningOn ? "true" : "false"])
+    }
+
+    @objc private func toggleRainVisitors() {
+        Settings.shared.rainVisitorsOn.toggle()
+        Analytics.shared.send("Setting.rainVisitors", ["on": Settings.shared.rainVisitorsOn ? "true" : "false"])
+    }
+
+    @objc private func showRainbow() { overlay.showRainbow() }
 
     @objc private func pickFog(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
@@ -484,8 +571,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     @objc private func fitDockSnow() {
         let alert = NSAlert()
-        alert.messageText = "Fit snow to the Dock exactly"
-        alert.informativeText = "macOS only tells apps the Dock's exact width if you allow it. Nook uses this only to measure the Dock, nothing else.\n\nClick Continue, then turn on Nook in System Settings → Privacy & Security → Accessibility. The snow will line up with the Dock shortly after."
+        let weather = Settings.shared.season.weather.lowercased()
+        alert.messageText = "Fit \(weather) to the Dock exactly"
+        alert.informativeText = "macOS only tells apps the Dock's exact width if you allow it. Nook uses this only to measure the Dock, nothing else.\n\nClick Continue, then turn on Nook in System Settings → Privacy & Security → Accessibility. The \(weather) will line up with the Dock shortly after."
         alert.addButton(withTitle: "Continue")
         alert.addButton(withTitle: "Not Now")
         NSApp.activate(ignoringOtherApps: true)
@@ -513,7 +601,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         if !UserDefaults.standard.bool(forKey: key) {
             let alert = NSAlert()
             alert.messageText = "Quit Nook?"
-            alert.informativeText = "The snow, visitors and games will stop. Your wallpaper and decorations are kept.\n\nTo bring Nook back, press Command-Space and type Nook, or open it from Launchpad or your Applications folder."
+            alert.informativeText = "The weather, visitors and games will stop. Your wallpaper and decorations are kept.\n\nTo bring Nook back, press Command-Space and type Nook, or open it from Launchpad or your Applications folder."
                 + (LoginItem.isOn ? " It will also start by itself next time you log in." : "")
             alert.addButton(withTitle: "Quit Nook")
             alert.addButton(withTitle: "Cancel")
@@ -528,9 +616,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     }
 }
 
-/// The Winter row. A normal menu item closes the menu when clicked; this one stays and opens its drawer.
+/// A season's row. A normal menu item closes the menu when clicked; this one stays and opens its drawer.
 private final class SeasonRowView: NSView {
     var onClick: () -> Void = {}
+    var isOn = false { didSet { needsDisplay = true } }
     var isOpen = false {
         didSet { needsDisplay = true; setAccessibilityExpanded(isOpen) }
     }
@@ -568,7 +657,7 @@ private final class SeasonRowView: NSView {
             guard let i = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(style) else { return }
             i.draw(in: NSRect(x: x - i.size.width / 2, y: bounds.midY - i.size.height / 2, width: i.size.width, height: i.size.height))
         }
-        symbol("checkmark", 10, .bold, at: 14)
+        if isOn { symbol("checkmark", 10, .bold, at: 14) }
         symbol(self.symbol, 13, .regular, at: 35.5)
         symbol(isOpen ? "chevron.down" : "chevron.right", 10, .bold, at: bounds.maxX - 19)
         let text = NSAttributedString(string: title, attributes: [.font: NSFont.menuFont(ofSize: 0).withWeight(.semibold), .foregroundColor: ink])

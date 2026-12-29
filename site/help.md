@@ -47,6 +47,23 @@ Click Winter in the menu, choose Fit Dock Snow Exactly… and follow the steps. 
 **Will the snow get in the way of my work?**
 No. Clicks go straight through the snow to your apps, and snow never falls inside your open windows. Only decorations and games respond to your mouse.
 
+## Monsoon {#monsoon}
+
+**How do I turn on the rainy season?**
+Click the eyes in the menu bar, then click Monsoon. The rain starts and its options slide open underneath. Click Winter to go back to snow.
+
+**What can I change?**
+Rain Amount (Drizzle, Rain or Downpour), Mist, Lightning and Rainy Visitors. Shake Water Off Windows sprays the puddles away, and Pause Rain stops the rain until you want it back.
+
+**Who are the rainy visitors?**
+Hopping frogs, a duck with her ducklings, a child with an umbrella who loves puddles, paper boats, and a peacock who opens its feathers to dance.
+
+**How do I see the rainbow?**
+Click Monsoon in the menu, then Show a Rainbow. The rain eases and a rainbow stays for about 20 seconds.
+
+**The lightning bothers me. Can I turn it off?**
+Yes. Click Monsoon in the menu, then Lightning. It's a soft flash with no sound, and it stays off by itself if Reduce motion is on in your Mac's Accessibility settings.
+
 ## Winter visitors {#visitors}
 
 **Who are the visitors?**

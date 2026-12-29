@@ -40,6 +40,34 @@ enum SnowAmount: String, CaseIterable {
     }
 }
 
+/// How hard it rains in the monsoon.
+enum RainAmount: String, CaseIterable {
+    case light, medium, heavy
+
+    var title: String {
+        switch self {
+        case .light: return "Drizzle"
+        case .medium: return "Rain"
+        case .heavy: return "Downpour"
+        }
+    }
+    /// Drops per million points of screen.
+    var density: Double {
+        switch self {
+        case .light: return 120
+        case .medium: return 330
+        case .heavy: return 700
+        }
+    }
+    var speed: Double {
+        switch self {
+        case .light: return 0.8
+        case .medium: return 1.1
+        case .heavy: return 1.45
+        }
+    }
+}
+
 enum FogAmount: String, CaseIterable {
     case off, low, medium, high
 
@@ -63,7 +91,7 @@ enum FogAmount: String, CaseIterable {
     }
 }
 
-/// The seasons. Winter is here now; the others are being built.
+/// The seasons. Winter and Monsoon are here now; the others are being built.
 enum SeasonChoice: String, CaseIterable {
     case winter, spring, summer, monsoon, autumn
 
@@ -79,7 +107,12 @@ enum SeasonChoice: String, CaseIterable {
         }
     }
 
-    var isAvailable: Bool { self == .winter }
+    var isAvailable: Bool { self == .winter || self == .monsoon }
+
+    /// What falls from the sky, for "Pause …" and "Resume …".
+    var weather: String { self == .monsoon ? "Rain" : "Snow" }
+
+    func make() -> Season { self == .monsoon ? MonsoonSeason() : WinterSeason() }
 }
 
 /// Only one mode runs at a time.
@@ -108,6 +141,33 @@ final class Settings {
     static let didChange = Notification.Name("NookSettingsDidChange")
 
     private let defaults = UserDefaults.standard
+
+    /// The season on the desktop right now.
+    var season: SeasonChoice {
+        get { SeasonChoice(rawValue: defaults.string(forKey: "season") ?? "").flatMap { $0.isAvailable ? $0 : nil } ?? .winter }
+        set { defaults.set(newValue.rawValue, forKey: "season"); changed() }
+    }
+
+    var rainAmount: RainAmount {
+        get { RainAmount(rawValue: defaults.string(forKey: "rainAmount") ?? "") ?? .medium }
+        set { defaults.set(newValue.rawValue, forKey: "rainAmount"); changed() }
+    }
+
+    var mistAmount: FogAmount {
+        get { FogAmount(rawValue: defaults.string(forKey: "mistAmount") ?? "") ?? .off }
+        set { defaults.set(newValue.rawValue, forKey: "mistAmount"); changed() }
+    }
+
+    var lightningOn: Bool {
+        get { !defaults.bool(forKey: "lightningOff") }
+        set { defaults.set(!newValue, forKey: "lightningOff"); changed() }
+    }
+
+    /// Frogs, ducks, paper boats and the others who come out in the rain.
+    var rainVisitorsOn: Bool {
+        get { !defaults.bool(forKey: "rainVisitorsOff") }
+        set { defaults.set(!newValue, forKey: "rainVisitorsOff"); changed() }
+    }
 
     var snowAmount: SnowAmount {
         get { SnowAmount(rawValue: defaults.string(forKey: "snowAmount") ?? "") ?? .medium }
