@@ -33,7 +33,7 @@ Nook is a free macOS menu-bar app (Swift + SpriteKit, Swift Package, no Xcode pr
 ## Analytics (TelemetryDeck)
 
 - App ID `06ECDFA6-A79E-4CA9-95AF-D58E851EF83B`, namespace `com.jyotistudio`, Ingest API v2 (no SDK). Hashed random install ID; never personal data.
-- Signals: Nook.firstLaunch, Nook.launched, Nook.stillRunning (30 min), Nook.quit, Nook.ahaMoment (via wallpaper/decoration/game, once), Game.started/Game.ended, Wallpaper.applied/uploaded, Decoration.added/removed, Setting.* (season, snowAmount, fog, visitors, rainAmount, mist, lightning, rainVisitors), NewYear.fireworks, Menu.help/feedback, PhotoBooth.opened, PhotoBooth.saved (kind photo/gif, layout, filter, backdrop), PhotoBooth.uploaded, Album.opened, Album.pageAdded, Album.saved (kind album/page).
+- Signals: Nook.firstLaunch, Nook.launched, Nook.stillRunning (30 min), Nook.quit, Nook.ahaMoment (via wallpaper/decoration/game, once), Game.started/Game.ended, Wallpaper.applied/uploaded, Decoration.added/removed, Setting.* (season, snowAmount, fog, visitors, rainAmount, mist, lightning, rainVisitors, rainbow), NewYear.fireworks, Menu.help/feedback, PhotoBooth.opened, PhotoBooth.saved (kind photo/gif, layout, filter, backdrop), PhotoBooth.uploaded, Album.opened, Album.pageAdded, Album.saved (kind album/page).
 - isTestMode is true for builds not in /Applications, or with `defaults write app.nook.Nook analyticsTestMode -bool YES` (her own Mac).
 - Dashboard "Nook Adoption": Adoption funnel (firstLaunch → ahaMoment → Game.started) and Daily users.
 

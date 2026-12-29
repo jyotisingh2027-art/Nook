@@ -10,7 +10,7 @@ struct MonsoonSeason: Season {
 }
 
 /// The rainy season on one screen: slanting rain that splashes on windows and the Dock, puddles that
-/// slowly fill, water trickling off window corners, soft lightning, a rainbow, and rainy-day visitors.
+/// slowly fill, water trickling off window corners, lightning, a rainbow whenever you like, and rainy-day visitors.
 /// Like the snow, rain falls on the desktop only, never across your open windows.
 final class MonsoonScene: SeasonScene {
 
@@ -42,19 +42,20 @@ final class MonsoonScene: SeasonScene {
     private(set) var ledges: [SurfaceKey: Ledge] = [:]
     private var order: [Ledge] = []
     private var windowRects: [CGRect] = []
-    /// Little moments that play on the scene's own clock: splashes, ripples, flashes, the rainbow.
+    /// Little moments that play on the scene's own clock: splashes, ripples, flashes.
     private struct Effect { let node: SKSpriteNode; var age: CGFloat; let fade: [(CGFloat, CGFloat)]; let splash: Bool; let grow: CGFloat }
     private var effects: [Effect] = []
     private let back = SKNode(), water = SKNode(), rain = SKNode()
     private let mist = WinterFog()
     private let visitors = MonsoonVisitors()
     private var lastTime: TimeInterval = 0, clock = 0.0
-    private var nextTrickle = 2.0, nextLightning = Double.random(in: 10...20)
-    private var ease: CGFloat = 1                        // rain thins out while the rainbow shows
-    private var rainbowUntil = 0.0
+    private var nextTrickle = 2.0, nextLightning = Double.random(in: 3...6)
+    private let rainbow = SKSpriteNode(texture: MonsoonArt.rainbow)
 
     override init(screenFrame: CGRect, visibleTop: CGFloat) {
         super.init(screenFrame: screenFrame, visibleTop: visibleTop)
+        rainbow.anchorPoint = .zero; rainbow.alpha = 0; rainbow.zPosition = 0.4
+        addChild(rainbow)                                // not with the weather: it shows while the rain is paused too
         back.zPosition = 0.5
         mist.layer.zPosition = 1
         mist.isCovered = { [unowned self] p in self.insideWindow(p) }
@@ -86,7 +87,7 @@ final class MonsoonScene: SeasonScene {
     }
 
     private func adjustDropCount() {
-        var n = size.width * size.height / 1_000_000 * CGFloat(rainAmount.density) * ease
+        var n = size.width * size.height / 1_000_000 * CGFloat(rainAmount.density)
         if energySaving { n *= 0.5 }
         let target = max(6, min(1500, Int(n)))
         if drops.isEmpty { drops = (0..<target).map { _ in makeDrop() } }
@@ -99,7 +100,6 @@ final class MonsoonScene: SeasonScene {
         let dt = CGFloat(lastTime == 0 ? 1.0 / 30 : min(0.1, max(0.001, currentTime - lastTime)))
         lastTime = currentTime
         clock += Double(dt)
-        ease += ((clock < rainbowUntil ? 0.12 : 1) - ease) * min(1, dt * 0.8)
         adjustDropCount()
 
         // The slant changes slowly with the wind; heavier rain leans more.
@@ -129,8 +129,8 @@ final class MonsoonScene: SeasonScene {
         updateEffects(dt)
         visitors.step(dt: dt, visibleTop: visibleTop)
         if clock >= nextLightning {
-            nextLightning = clock + .random(in: rainAmount == .heavy ? 14...32 : 28...60)
-            if thunderOn, clock > rainbowUntil { lightning() }
+            nextLightning = clock + .random(in: rainAmount == .heavy ? 5...12 : rainAmount == .medium ? 10...22 : 20...40)
+            if thunderOn { lightning() }
         }
     }
 
@@ -190,7 +190,7 @@ final class MonsoonScene: SeasonScene {
         for l in order {
             let big: CGFloat = l.key == .dock || l.key == .ground ? 1.35 : 0.85
             for p in l.puddles {
-                p.level = max(0, p.level - dt * (clock < rainbowUntil ? 0.004 : 0.0015))
+                p.level = max(0, p.level - dt * 0.0015)
                 let w = min(l.width * 0.4, p.fullWidth) * (0.3 + 0.7 * p.level)
                 p.node.size = CGSize(width: w, height: (2.5 + 7 * p.level) * big)
                 let x = min(l.maxX - w / 2 - 3, max(l.minX + w / 2 + 3, l.minX + p.place * l.width))
@@ -285,41 +285,68 @@ final class MonsoonScene: SeasonScene {
 
     // MARK: - Sky
 
+    /// Switching lightning on answers with a strike straight away.
+    override var thunderOn: Bool { didSet { if thunderOn, !oldValue, weatherVisible { nextLightning = clock + 0.4 } } }
+
     /// One soft flash and a fainter echo: gentle on the eyes, and never for people who've asked macOS for less motion.
     func lightning() {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let flash = SKSpriteNode(color: NSColor(red: 0.86, green: 0.87, blue: 1, alpha: 1), size: size)
         flash.anchorPoint = .zero
-        play(flash, in: back, [(0, 0), (0.1, 0.16), (0.55, 0.03), (0.8, 0.03), (0.95, 0.08), (2.0, 0)])
-        // The bolt itself only shows where there's open desktop behind it.
-        let h = size.height * .random(in: 0.35...0.5)
-        for _ in 0..<8 {
+        play(flash, in: back, [(0, 0), (0.1, 0.32), (0.55, 0.06), (0.8, 0.06), (0.95, 0.16), (2.0, 0)])
+        // The bolt looks for open desktop; if windows fill the screen it flickers over them for a moment.
+        let h = size.height * .random(in: 0.4...0.6)
+        for attempt in 0..<12 {
             let x = CGFloat.random(in: 120...max(121, size.width - 120)), top = visibleTop
             let clear = stride(from: CGFloat(0), through: h, by: 30).allSatisfy { dy in [-50, 0, 50].allSatisfy { !insideWindow(CGPoint(x: x + $0, y: top - dy)) } }
-            guard clear else { continue }
+            guard clear || attempt == 11 else { continue }
             let bolt = SKSpriteNode(texture: MonsoonArt.bolt(height: h))
             bolt.size = CGSize(width: 220, height: h)
             bolt.anchorPoint = CGPoint(x: 0.5, y: 1); bolt.position = CGPoint(x: x, y: top); bolt.zPosition = 0.1
-            play(bolt, in: back, [(0, 0), (0.06, 0.95), (0.2, 0.95), (0.8, 0)])
+            play(bolt, in: back, [(0, 0), (0.06, 1), (0.35, 0.95), (1.1, 0)])
             return
         }
     }
 
-    /// The rain thins, a rainbow arches over the desktop for about 20 seconds, then the rain returns.
-    override func showRainbow() {
-        back.childNode(withName: "rainbow")?.removeFromParent()
-        rainbowUntil = clock + 20
-        let r = SKSpriteNode(texture: MonsoonArt.rainbow)
+    // MARK: - Rainbow
+
+    /// The rainbow has nothing to do with the rain: it stays until it's switched off, even while the rain is paused.
+    /// Like the rain, it's behind your open windows.
+    override var rainbowOn: Bool {
+        didSet {
+            guard rainbowOn != oldValue else { return }
+            updateRainbow()
+            let to: CGFloat = rainbowOn ? 0.62 : 0
+            rainbow.removeAllActions()
+            if view?.window == nil { rainbow.alpha = to } else { rainbow.run(.fadeAlpha(to: to, duration: rainbowOn ? 2.5 : 1.2)) }
+        }
+    }
+
+    private func updateRainbow() {
         let w = min(size.width * 0.94, (visibleTop - 40) * 1200 / 620)
-        r.name = "rainbow"; r.size = CGSize(width: w, height: w * 620 / 1200)
-        r.anchorPoint = CGPoint(x: 0.5, y: 0); r.position = CGPoint(x: size.width / 2, y: 20)
-        play(r, in: back, [(0, 0), (1.5, 0), (4.5, 0.6), (17.5, 0.6), (21.5, 0)])
+        rainbow.size = CGSize(width: w, height: w * 620 / 1200)
+        rainbow.position = CGPoint(x: (size.width - w) / 2, y: 20)
+        let shader = rainbow.shader ?? MonsoonScene.rainbowShader()
+        shader.uniformNamed("u_box")?.vectorFloat4Value = vector_float4(Float(rainbow.position.x), Float(rainbow.position.y), Float(rainbow.size.width), Float(rainbow.size.height))
+        for i in 0..<8 {
+            let r = i < windowRects.count ? windowRects[i] : CGRect(x: -999, y: -999, width: 0, height: 0)
+            shader.uniformNamed("u_w\(i)")?.vectorFloat4Value = vector_float4(Float(r.minX), Float(r.minY), Float(r.maxX), Float(r.maxY))
+        }
+        if rainbow.shader == nil { rainbow.shader = shader }
+    }
+
+    /// Draws the rainbow everywhere except inside the front eight windows.
+    private static func rainbowShader() -> SKShader {
+        let tests = (0..<8).map { "keep *= 1.0 - step(u_w\($0).x, p.x) * step(p.x, u_w\($0).z) * step(u_w\($0).y, p.y) * step(p.y, u_w\($0).w);" }.joined(separator: "\n")
+        let shader = SKShader(source: "void main() {\nvec2 p = u_box.xy + v_tex_coord * u_box.zw;\nfloat keep = 1.0;\n\(tests)\ngl_FragColor = texture2D(u_texture, v_tex_coord) * v_color_mix.a * keep;\n}")
+        shader.uniforms = [SKUniform(name: "u_box", vectorFloat4: .zero)] + (0..<8).map { SKUniform(name: "u_w\($0)", vectorFloat4: .zero) }
+        return shader
     }
 
     // MARK: - Windows
 
     override func windowsDidUpdate(_ windows: [TrackedWindow], events: [WindowEvent], dockRect: CGRect?) {
-        for e in events {
+        for e in events where weatherVisible {
             switch e {
             case .moved(let id, let v):
                 if hypot(v.dx, v.dy) > 120, let l = ledges[.window(id)] { shed(l, velocity: v) }
@@ -355,6 +382,7 @@ final class MonsoonScene: SeasonScene {
         for (key, l) in ledges where !live.contains(key) { l.puddles.forEach { $0.node.removeFromParent() }; ledges[key] = nil }
         order = newOrder
         windowRects = (windows.map { $0.frame } + ownWindowFrames).map { toLocal($0) }.filter { $0.intersects(bounds) }
+        if rainbowOn { updateRainbow() }
     }
 
     private func makeLedge(_ key: SurfaceKey, width: CGFloat) -> Ledge {

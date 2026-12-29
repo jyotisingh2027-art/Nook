@@ -163,6 +163,12 @@ final class Settings {
         set { defaults.set(!newValue, forKey: "lightningOff"); changed() }
     }
 
+    /// The rainbow stays until it's switched off, with or without rain.
+    var rainbowOn: Bool {
+        get { defaults.bool(forKey: "rainbowOn") }
+        set { defaults.set(newValue, forKey: "rainbowOn"); changed() }
+    }
+
     /// Frogs, ducks, paper boats and the others who come out in the rain.
     var rainVisitorsOn: Bool {
         get { !defaults.bool(forKey: "rainVisitorsOff") }

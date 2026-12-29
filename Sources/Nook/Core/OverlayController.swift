@@ -50,8 +50,6 @@ final class OverlayController: WindowTrackerObserver {
         overlays.forEach { $0.scene.brushAllSnowOff() }
     }
 
-    func showRainbow() { overlays.forEach { $0.scene.showRainbow() } }
-
     // MARK: - Overlays
 
     private func currentSignature() -> [CGRect] {
@@ -104,6 +102,7 @@ final class OverlayController: WindowTrackerObserver {
             o.scene.giftLayer.hudVisible = o.scene === main?.scene
             o.scene.snowballLayer.hudVisible = o.scene === main?.scene
         }
+        configureScenes()
         applyEnergySettings()
         updateRunState()
     }
@@ -192,7 +191,14 @@ final class OverlayController: WindowTrackerObserver {
             season = choice.make()
             buildOverlays()
         }
-        let amount = Settings.shared.snowAmount
+        configureScenes()
+        updateModeTimer()
+        updateRunState()
+    }
+
+    /// Tells every screen's scene how things are set.
+    private func configureScenes() {
+        let choice = Settings.shared.season, amount = Settings.shared.snowAmount
         for o in overlays {
             o.scene.snowDensity = amount.density
             o.scene.snowSpeed = amount.speed
@@ -200,13 +206,12 @@ final class OverlayController: WindowTrackerObserver {
             o.scene.fogLevel = (choice == .monsoon ? Settings.shared.mistAmount : Settings.shared.fogAmount).level
             o.scene.rainAmount = Settings.shared.rainAmount
             o.scene.thunderOn = Settings.shared.lightningOn
+            o.scene.rainbowOn = Settings.shared.rainbowOn
             o.scene.giftLayer.isActive = giftsOn
             o.scene.snowballLayer.isActive = snowballsOn
             o.scene.giftLayer.isFrozen = Settings.shared.gamePaused
             o.scene.snowballLayer.isFrozen = Settings.shared.gamePaused
         }
-        updateModeTimer()
-        updateRunState()
     }
 
     // MARK: - Playful modes
@@ -364,8 +369,9 @@ final class OverlayController: WindowTrackerObserver {
         let snowOff = Settings.shared.isPaused
         let awake = !screensAsleep && sessionActive
         let active = !snowOff && awake
-        // With snow paused, Nook stays on screen only to show your decorations.
-        let showWindows = !snowOff || hasVisibleDecorations
+        // With the weather paused, Nook stays on screen only for your decorations and the rainbow.
+        let rainbow = Settings.shared.season == .monsoon && Settings.shared.rainbowOn
+        let showWindows = !snowOff || rainbow || hasVisibleDecorations
         var anyRunning = false
 
         for (i, o) in overlays.enumerated() {
@@ -378,11 +384,11 @@ final class OverlayController: WindowTrackerObserver {
             let visible = o.window.occlusionState.contains(.visible)
             let run = showWindows && awake && visible && !coveredScreens.contains(i)
             if o.view.isPaused == run { o.view.isPaused = !run }
-            anyRunning = anyRunning || (run && !snowOff)
+            anyRunning = anyRunning || (run && (!snowOff || rainbow))
         }
         applyEnergySettings()
 
-        if active {
+        if active || (rainbow && awake) {          // the rainbow keeps behind windows as they move
             tracker.idle = !anyRunning
             tracker.start()
         } else {

@@ -39,7 +39,7 @@ enum MonsoonPreview {
             if (1200..<1210).contains(step) { window.origin.x -= 14; events = [.moved(id: 1, velocity: CGVector(dx: -420, dy: 0))] }
             if step % 4 == 0 || !events.isEmpty { scene.windowsDidUpdate([TrackedWindow(id: 1, pid: 1, frame: window)], events: events, dockRect: dock) }
             if step == 300 { scene.lightning() }
-            if step == 1260 { scene.showRainbow() }
+            if step == 1260 { scene.rainbowOn = true }
             let t = CACurrentMediaTime()
             scene.update(Double(step) / 30)
             worst = max(worst, CACurrentMediaTime() - t)
@@ -62,7 +62,7 @@ extension MonsoonPreview {
     static func testSwitching() {
         NSApplication.shared.setActivationPolicy(.accessory)
         setbuf(stdout, nil)
-        let s = Settings.shared, old = (s.season, s.isPaused, s.rainAmount)
+        let s = Settings.shared, old = (s.season, s.isPaused, s.rainAmount, s.rainbowOn)
         let overlay = OverlayController(season: s.season.make())
         overlay.start()
         func cpu() -> Double { var r = rusage(); getrusage(RUSAGE_SELF, &r); return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6 }
@@ -77,10 +77,11 @@ extension MonsoonPreview {
         s.isPaused = false; s.season = .winter; check("winter", 4)
         s.season = .monsoon; s.rainAmount = .medium; check("monsoon, rain", 4)
         s.rainAmount = .heavy; check("monsoon, downpour", 4)
-        overlay.showRainbow(); overlay.brushAllSnowOff(); check("rainbow", 4)
-        s.isPaused = true; check("paused", 2)
+        s.rainbowOn = true; overlay.brushAllSnowOff(); check("rain and rainbow", 3)
+        s.isPaused = true; check("rainbow, rain paused", 3)
+        s.rainbowOn = false; check("all off", 2)
         s.isPaused = false; s.season = .winter; check("winter again", 2)
-        s.season = old.0; s.isPaused = old.1; s.rainAmount = old.2
+        s.season = old.0; s.isPaused = old.1; s.rainAmount = old.2; s.rainbowOn = old.3
         print("settings put back: \(s.season == old.0 && s.isPaused == old.1)")
     }
 }

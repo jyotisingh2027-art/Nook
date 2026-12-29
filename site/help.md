@@ -59,10 +59,13 @@ Rain Amount (Drizzle, Rain or Downpour), Mist, Lightning and Rainy Visitors. Sha
 Hopping frogs, a duck with her ducklings, a child with an umbrella who loves puddles, paper boats, and a peacock who opens its feathers to dance.
 
 **How do I see the rainbow?**
-Click Monsoon in the menu, then Show a Rainbow. The rain eases and a rainbow stays for about 20 seconds.
+Click Monsoon in the menu, then Rainbow. It stays until you click Rainbow again, with or without rain. It shows on your desktop, behind your open windows.
+
+**How often does lightning strike?**
+About every 5 to 12 seconds in a Downpour, 10 to 22 in Rain, and 20 to 40 in a Drizzle. It only strikes while it's raining.
 
 **The lightning bothers me. Can I turn it off?**
-Yes. Click Monsoon in the menu, then Lightning. It's a soft flash with no sound, and it stays off by itself if Reduce motion is on in your Mac's Accessibility settings.
+Yes. Click Monsoon in the menu, then Lightning. It's a short flash with no sound, and it stays off by itself if Reduce motion is on in your Mac's Accessibility settings.
 
 ## Winter visitors {#visitors}
 

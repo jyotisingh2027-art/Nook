@@ -294,7 +294,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         if !DockInfo.canMeasureExactly { monsoon.addItem(option("Fit Dock Rain Exactly…", "dock.rectangle", #selector(fitDockSnow))) }
         monsoon.addItem(option("Lightning", "cloud.bolt.fill", #selector(toggleLightning), on: settings.lightningOn))
         monsoon.addItem(option("Rainy Visitors (frogs, ducks, paper boats, peacock)", "tortoise.fill", #selector(toggleRainVisitors), on: settings.rainVisitorsOn))
-        monsoon.addItem(option("Show a Rainbow", "rainbow", #selector(showRainbow), enabled: !settings.isPaused))
+        monsoon.addItem(option("Rainbow", "rainbow", #selector(toggleRainbow), on: settings.rainbowOn))
 
         // Snow amount
         let amountItem = NSMenuItem(title: "Snow Amount", action: nil, keyEquivalent: "")
@@ -514,7 +514,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         Analytics.shared.send("Setting.rainVisitors", ["on": Settings.shared.rainVisitorsOn ? "true" : "false"])
     }
 
-    @objc private func showRainbow() { overlay.showRainbow() }
+    @objc private func toggleRainbow() {
+        Settings.shared.rainbowOn.toggle()
+        Analytics.shared.send("Setting.rainbow", ["on": Settings.shared.rainbowOn ? "true" : "false"])
+    }
 
     @objc private func pickFog(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }

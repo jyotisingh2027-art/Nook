@@ -38,6 +38,7 @@ class SeasonScene: SKScene {
     /// The rainy season's own settings.
     var rainAmount: RainAmount = .medium
     var thunderOn = true
+    var rainbowOn = false
     var energySaving = false
 
     init(screenFrame: CGRect, visibleTop: CGFloat) {
@@ -105,9 +106,6 @@ class SeasonScene: SKScene {
 
     /// Clears whatever has settled: snow in winter, puddles in the monsoon.
     func brushAllSnowOff() {}
-
-    /// Monsoon only: a rainbow for a little while.
-    func showRainbow() {}
 
     /// Converts a global rect to this scene's local coordinates.
     func toLocal(_ rect: CGRect) -> CGRect {
