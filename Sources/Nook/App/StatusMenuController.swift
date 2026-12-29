@@ -9,26 +9,31 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         statusItem.button?.performClick(nil)
     }
 
-    /// Developer preview (`Nook --render-menu <file.png>`): opens the menu for a moment and draws it to a picture.
+    /// Developer preview (`Nook --render-menu <path>`): opens the menu, clicks Winter twice and draws each step.
     static func renderMenu(to path: String) {
         _ = NSApplication.shared
         let me = StatusMenuController(overlay: OverlayController(season: WinterSeason()))
         me.menu.appearance = NSAppearance(named: .aqua)
         setbuf(stdout, nil)
-        let timer = Timer(timeInterval: 0.8, repeats: false) { _ in
+        func look(_ name: String) {
             for w in NSApp.windows where w.isVisible && w.frame.height > 200 {
                 guard let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
                 v.cacheDisplay(in: v.bounds, to: rep)
-                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "-\(name).png"))
             }
-            for i in me.menu.items { print(i.isSeparatorItem ? "---" : String(repeating: "  ", count: i.indentationLevel) + (i.image == nil ? "" : "* ") + i.title) }
-            me.menu.cancelTracking()
+            print(name + ":", me.menu.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title))
         }
-        RunLoop.main.add(timer, forMode: .common)
+        let steps: [(Double, () -> Void)] = [(0.8, { look("closed") }), (0.9, { me.seasonRow?.onClick() }), (1.6, { look("open") }),
+                                             (1.7, { me.seasonRow?.onClick() }), (2.4, { look("closed-again"); me.menu.cancelTracking() })]
+        for (delay, step) in steps { RunLoop.main.add(Timer(timeInterval: delay, repeats: false) { _ in step() }, forMode: .common) }
         me.menu.popUp(positioning: nil, at: NSPoint(x: 300, y: 850), in: nil)
     }
     private let overlay: OverlayController
     private let menu = NSMenu()
+    private var seasonRow: SeasonRowView?
+    private var drawer: [NSMenuItem] = []
+    private var drawerTimer: Timer?
+    private var openDrawerNext = false
 
     init(overlay: OverlayController) {
         self.overlay = overlay
@@ -84,7 +89,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     // Rebuild the menu each time it opens so check marks are always current.
     func menuNeedsUpdate(_ menu: NSMenu) {
+        drawerTimer?.invalidate()
         menu.removeAllItems()
+        menu.minimumWidth = 0
         let settings = Settings.shared
 
         let headerText = settings.mode.isGame
@@ -338,7 +345,12 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 item.action = #selector(seasonHeader)
                 item.target = self
                 item.state = .on
+                let row = SeasonRowView(title: season.title, symbol: season.symbol)
+                row.onClick = { [weak self] in self?.toggleDrawer() }
+                item.view = row
+                seasonRow = row
                 menu.addItem(item)
+                drawer = winter.items
                 for option in winter.items {
                     winter.removeItem(option)
                     option.indentationLevel = 1
@@ -363,6 +375,33 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let quit = NSMenuItem(title: "Quit Nook", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
+
+        // Keep the menu as wide as it is with winter open, so it doesn't jump sideways.
+        menu.minimumWidth = menu.size.width
+        seasonRow?.isOpen = openDrawerNext
+        for i in drawer { i.isHidden = !openDrawerNext }
+        openDrawerNext = false
+    }
+
+    // MARK: The Winter drawer
+
+    /// Winter's options slide down under its row when it's clicked, and fold away on the next click.
+    private func toggleDrawer() {
+        guard let row = seasonRow else { return }
+        row.isOpen.toggle()
+        drawerTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.025, repeats: true) { [weak self] timer in
+            guard let self, let row = self.seasonRow else { timer.invalidate(); return }
+            let next = row.isOpen ? self.drawer.first { $0.isHidden } : self.drawer.last { !$0.isHidden }
+            if let next { next.isHidden = !row.isOpen } else { timer.invalidate() }
+        }
+        drawerTimer = timer
+        RunLoop.main.add(timer, forMode: .common)      // menus only run timers in the common modes
+    }
+
+    func menuDidClose(_ menu: NSMenu) { drawerTimer?.invalidate() }
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        DispatchQueue.main.async { [weak self] in self?.seasonRow?.needsDisplay = true }
     }
 
     /// Grey, non-clickable lines that show a mode's score and controls.
@@ -384,8 +423,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         }
     }
 
-    /// The season's own row is a heading; clicking it just closes the menu.
-    @objc private func seasonHeader() {}
+    /// Pressing Return on the season's row closes the menu, so open it again with the drawer out.
+    @objc private func seasonHeader() {
+        openDrawerNext = !(seasonRow?.isOpen ?? false)
+        DispatchQueue.main.async { [weak self] in self?.showMenu() }
+    }
 
     @objc private func pickFog(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
@@ -483,6 +525,54 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             guard answer == .alertFirstButtonReturn else { return }
         }
         NSApp.terminate(nil)
+    }
+}
+
+/// The Winter row. A normal menu item closes the menu when clicked; this one stays and opens its drawer.
+private final class SeasonRowView: NSView {
+    var onClick: () -> Void = {}
+    var isOpen = false {
+        didSet { needsDisplay = true; setAccessibilityExpanded(isOpen) }
+    }
+    private let title: String, symbol: String
+
+    init(title: String, symbol: String) {
+        self.title = title; self.symbol = symbol
+        super.init(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
+        autoresizingMask = .width
+        setAccessibilityElement(true)
+        setAccessibilityRole(.disclosureTriangle)
+        setAccessibilityLabel(title)
+    }
+    required init?(coder: NSCoder) { nil }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
+    }
+    override func mouseEntered(with event: NSEvent) { needsDisplay = true }
+    override func mouseExited(with event: NSEvent) { needsDisplay = true }
+    override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { onClick() } }
+    override func accessibilityPerformPress() -> Bool { onClick(); return true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let lit = enclosingMenuItem?.isHighlighted ?? false
+        if lit {
+            NSColor.controlAccentColor.setFill()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: 5, dy: 0), xRadius: 4, yRadius: 4).fill()
+        }
+        let ink: NSColor = lit ? .white : .textColor
+        func symbol(_ name: String, _ size: CGFloat, _ weight: NSFont.Weight, at x: CGFloat) {
+            let style = NSImage.SymbolConfiguration(pointSize: size, weight: weight).applying(.init(paletteColors: [ink]))
+            guard let i = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(style) else { return }
+            i.draw(in: NSRect(x: x - i.size.width / 2, y: bounds.midY - i.size.height / 2, width: i.size.width, height: i.size.height))
+        }
+        symbol("checkmark", 10, .bold, at: 14)
+        symbol(self.symbol, 13, .regular, at: 35.5)
+        symbol(isOpen ? "chevron.down" : "chevron.right", 10, .bold, at: bounds.maxX - 19)
+        let text = NSAttributedString(string: title, attributes: [.font: NSFont.menuFont(ofSize: 0).withWeight(.semibold), .foregroundColor: ink])
+        text.draw(at: NSPoint(x: 53, y: bounds.midY - text.size().height / 2))
     }
 }
 

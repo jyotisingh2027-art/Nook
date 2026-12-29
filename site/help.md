@@ -30,19 +30,19 @@ Yes. The first time you open Nook from Applications, it sets itself to open when
 ## Snow and weather {#snow}
 
 **How do I pause the snow?**
-Click the eyes in the menu bar and choose Pause Snow. Choose Resume Snow to bring it back. Your decorations and settings stay put.
+Click the eyes in the menu bar, click Winter to open its options, and choose Pause Snow. Choose Resume Snow to bring it back. Your decorations and settings stay put.
 
 **Can I have more or less snow?**
-Yes. Choose Snow Amount in the menu and pick the level you like.
+Yes. Click Winter in the menu, choose Snow Amount and pick the level you like.
 
 **What is Fog?**
-Soft mist that drifts slowly across the bottom of your desktop and clears around your windows. Choose Fog in the menu and pick Off, Low, Medium or High.
+Soft mist that drifts slowly across the bottom of your desktop and clears around your windows. Click Winter in the menu, choose Fog and pick Off, Low, Medium or High.
 
 **How do I clear the snow off my windows?**
 Choose Brush Snow Off Windows. You can also just move a window quickly: its snow flies off.
 
 **The snow on my Dock doesn't cover the whole Dock.**
-Choose Fit Dock Snow Exactly… in the menu and follow the steps. macOS will ask you to turn on Nook under System Settings → Privacy & Security → Accessibility. Nook only uses this to measure the width of your Dock, nothing else. Without it, Nook makes a good guess.
+Click Winter in the menu, choose Fit Dock Snow Exactly… and follow the steps. macOS will ask you to turn on Nook under System Settings → Privacy & Security → Accessibility. Nook only uses this to measure the width of your Dock, nothing else. Without it, Nook makes a good guess.
 
 **Will the snow get in the way of my work?**
 No. Clicks go straight through the snow to your apps, and snow never falls inside your open windows. Only decorations and games respond to your mouse.
@@ -53,7 +53,7 @@ No. Clicks go straight through the snow to your apps, and snow never falls insid
 Reindeer and bunnies wander by now and then. When snow piles up, a snow clearer comes to tidy it: a person with a shovel or a little snow plough.
 
 **How do I turn visitors off?**
-Click Winter Visitors in the menu to switch them off or on.
+Click Winter in the menu, then Winter Visitors, to switch them off or on.
 
 ## Decorations {#decorations}
 
@@ -135,7 +135,7 @@ Go to System Settings → Privacy & Security → Camera and turn on Nook, then o
 ## New Year fireworks {#fireworks}
 
 **When do the fireworks happen?**
-All through January, the first time you're at your Mac with Nook running, fireworks fill your desktop for about 15 seconds. They play once a year. Choose Replay New Year Fireworks in the menu to watch them again.
+All through January, the first time you're at your Mac with Nook running, fireworks fill your desktop for about 15 seconds. They play once a year. Click Winter in the menu, then Replay New Year Fireworks, to watch them again.
 
 ## Your Mac {#mac}
 
