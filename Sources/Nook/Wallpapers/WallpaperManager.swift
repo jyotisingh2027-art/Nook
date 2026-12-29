@@ -22,7 +22,38 @@ final class WallpaperManager {
         set { defaults.set(newValue, forKey: "originalWallpapers") }
     }
 
-    var hasOriginalSaved: Bool { !originals.isEmpty }
+    /// True once you've asked for your own wallpaper back: other Spaces still showing Nook's
+    /// picture are put right as you visit them (macOS only lets an app change the visible one).
+    private var isRestored: Bool {
+        get { defaults.bool(forKey: "wallpaperRestored") }
+        set { defaults.set(newValue, forKey: "wallpaperRestored") }
+    }
+
+    /// Whether there is anything of Nook's to take off the desktop.
+    var canRestore: Bool {
+        currentID != nil || NSScreen.screens.contains { isNooks(NSWorkspace.shared.desktopImageURL(for: $0)) }
+    }
+
+    /// Nook's own pictures must never be remembered as "your original".
+    private func isNooks(_ url: URL?) -> Bool {
+        guard let path = url?.standardizedFileURL.path else { return false }
+        return path.hasPrefix(WallpaperLibrary.supportFolder.standardizedFileURL.path + "/") || path.contains("/Nook.app/")
+    }
+
+    /// The picture that was there before Nook, or the Mac's standard one if it has since gone.
+    private func originalURL(for screen: NSScreen) -> URL {
+        let saved = originals
+        let usable = ([saved[key(for: screen)]].compactMap { $0 } + saved.values.sorted())
+            .map { URL(fileURLWithPath: $0) }
+            .first { !isNooks($0) && FileManager.default.fileExists(atPath: $0.path) }
+        return (usable ?? URL(fileURLWithPath: "/System/Library/CoreServices/DefaultDesktop.heic")).resolvingSymlinksInPath()
+    }
+
+    private func putBackOriginals() {
+        for screen in NSScreen.screens where isNooks(NSWorkspace.shared.desktopImageURL(for: screen)) {
+            try? NSWorkspace.shared.setDesktopImageURL(originalURL(for: screen), for: screen, options: [:])
+        }
+    }
 
     /// A wallpaper being tried out from the picker: shown on the desktop but not applied until
     /// you click Apply. Closing the picker puts back what was there before.
@@ -31,10 +62,7 @@ final class WallpaperManager {
 
     func preview(_ w: Wallpaper) {
         if previewID == nil {
-            beforePreview = [:]
-            for screen in NSScreen.screens {
-                if let url = NSWorkspace.shared.desktopImageURL(for: screen) { beforePreview[key(for: screen)] = url }
-            }
+            beforePreview = desktopPictures()
             video?.stop()          // a moving wallpaper would hide the preview
             video = nil
         }
@@ -48,9 +76,12 @@ final class WallpaperManager {
         guard previewID != nil else { return }
         previewID = nil
         for screen in NSScreen.screens {
-            if let url = beforePreview[key(for: screen)] { setDesktop(url, on: screen) }
+            guard let url = beforePreview[key(for: screen)] else { continue }
+            // Nook's own copy may have been tidied away during the try-out; it is put back below.
+            if !isNooks(url) { setDesktop(url, on: screen) }
         }
         beforePreview = [:]
+        if currentID == nil { putBackOriginals() } else { reapplyIfNeeded(force: true) }
         if let id = currentID, let w = WallpaperLibrary.shared.wallpaper(id: id), w.kind == .video { startVideo(w) }
     }
 
@@ -79,18 +110,20 @@ final class WallpaperManager {
         // Restore the moving wallpaper after a restart.
         if let id = currentID, let w = WallpaperLibrary.shared.wallpaper(id: id) {
             if w.kind == .video { startVideo(w) }
-            reapplyIfNeeded()
         }
+        reapplyIfNeeded()
     }
 
     func apply(_ w: Wallpaper) {
         // Applying the one being tried out: it stays, and "before" is what to restore later.
         if previewID != nil {
             previewID = nil
-            if originals.isEmpty { originals = beforePreview.mapValues(\.path) }
+            if currentID == nil { rememberOriginals(beforePreview) }
             beforePreview = [:]
+        } else if currentID == nil {
+            rememberOriginals(desktopPictures())
         }
-        saveOriginalsIfNeeded()
+        isRestored = false
         video?.stop()
         video = nil
         currentID = w.id
@@ -108,15 +141,36 @@ final class WallpaperManager {
         beforePreview = [:]
         video?.stop()
         video = nil
-        let saved = originals
-        for screen in NSScreen.screens {
-            if let path = saved[key(for: screen)] ?? saved.values.first {
-                try? NSWorkspace.shared.setDesktopImageURL(URL(fileURLWithPath: path), for: screen, options: [:])
-            }
-        }
-        originals = [:]
         currentID = nil
+        isRestored = true
+        putBackOriginals()
         NotificationCenter.default.post(name: WallpaperManager.didChange, object: self)
+    }
+
+    /// Dev check on the real desktop (`Nook --test-wallpaper`): tries, applies and restores, then
+    /// leaves the original in place. Needs at least two built-in pictures.
+    func selfTest() {
+        func wait() { RunLoop.main.run(until: Date().addingTimeInterval(1.5)) }
+        func now() -> String { NSScreen.screens.map { NSWorkspace.shared.desktopImageURL(for: $0)?.lastPathComponent ?? "?" }.joined(separator: ", ") }
+        func report(_ step: String, nooks: Bool) {
+            wait()
+            let ok = NSScreen.screens.allSatisfy { isNooks(NSWorkspace.shared.desktopImageURL(for: $0)) == nooks }
+            print(ok ? "ok  " : "FAIL", step, "->", now(), "| saved:", originals.values.sorted(), "| can restore:", canRestore)
+        }
+        let pics = WallpaperLibrary.shared.all.filter { $0.kind == .image && !$0.isCustom }
+        let recent = recentIDs
+        print("start:", now(), "| can restore:", canRestore)
+        restoreOriginal(); report("restore", nooks: false)
+        apply(pics[0]); report("apply", nooks: true)
+        apply(pics[1]); report("apply another", nooks: true)
+        preview(pics[0]); wait(); endPreview(); report("try one, close without applying", nooks: true)
+        print(currentID == pics[1].id && now().contains(pics[1].id) ? "ok  " : "FAIL", "the applied one came back")
+        restoreOriginal(); report("restore", nooks: false)
+        preview(pics[0]); report("try", nooks: true)
+        endPreview(); report("close without applying", nooks: false)
+        preview(pics[0]); wait(); apply(pics[0]); report("try, then apply", nooks: true)
+        restoreOriginal(); report("restore again", nooks: false)
+        recentIDs = recent
     }
 
     // MARK: - Internals
@@ -126,13 +180,17 @@ final class WallpaperManager {
         return n.map { "\($0)" } ?? screen.localizedName
     }
 
-    private func saveOriginalsIfNeeded() {
-        guard originals.isEmpty else { return }
-        var saved: [String: String] = [:]
+    private func desktopPictures() -> [String: URL] {
+        var found: [String: URL] = [:]
         for screen in NSScreen.screens {
-            if let url = NSWorkspace.shared.desktopImageURL(for: screen) { saved[key(for: screen)] = url.path }
+            if let url = NSWorkspace.shared.desktopImageURL(for: screen) { found[key(for: screen)] = url }
         }
-        originals = saved
+        return found
+    }
+
+    /// Notes your own pictures, keeping what was saved earlier for screens already showing Nook's.
+    private func rememberOriginals(_ pictures: [String: URL]) {
+        for (screen, url) in pictures where !isNooks(url) { originals[screen] = url.path }
     }
 
     /// The still image to use as the desktop picture (for videos, a frame from the video).
@@ -171,6 +229,10 @@ final class WallpaperManager {
     }
 
     private func reapplyIfNeeded(force: Bool = false) {
+        if previewID == nil, currentID == nil {
+            if isRestored { putBackOriginals() }
+            return
+        }
         guard let id = previewID ?? currentID, let w = WallpaperLibrary.shared.wallpaper(id: id), let url = stillImageURL(for: w) else { return }
         let options: [NSWorkspace.DesktopImageOptionKey: Any] = [
             .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,

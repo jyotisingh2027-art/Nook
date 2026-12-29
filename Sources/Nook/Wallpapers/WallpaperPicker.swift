@@ -143,7 +143,7 @@ struct WallpaperPickerView: View {
             Divider()
             HStack(spacing: 12) {
                 Button("Restore My Original Wallpaper") { WallpaperManager.shared.restoreOriginal() }
-                    .disabled(currentID == nil)
+                    .disabled(currentID == nil && !WallpaperManager.shared.canRestore)
                 Spacer()
                 if let s = selected {
                     Text(s.id == currentID ? s.title : "Trying \(s.title) on your desktop. Click Apply to keep it.")

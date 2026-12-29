@@ -21,6 +21,11 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-winter"), i + 1 < Comm
     exit(0)
 }
 
+if CommandLine.arguments.contains("--test-wallpaper") {
+    WallpaperManager.shared.selfTest()
+    exit(0)
+}
+
 if let i = CommandLine.arguments.firstIndex(of: "--render-imp"), i + 1 < CommandLine.arguments.count {
     FrostImpPreview.render(to: CommandLine.arguments[i + 1])
     exit(0)

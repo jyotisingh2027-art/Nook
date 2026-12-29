@@ -213,7 +213,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         wallMenu.addItem(.separator())
         let restore = NSMenuItem(title: "Restore My Original Wallpaper", action: #selector(restoreWallpaper), keyEquivalent: "")
         restore.target = self
-        restore.isEnabled = WallpaperManager.shared.currentID != nil
+        restore.isEnabled = WallpaperManager.shared.canRestore
         wallMenu.addItem(restore)
         wallItem.submenu = wallMenu
         wallItem.image = icon("photo.fill")
