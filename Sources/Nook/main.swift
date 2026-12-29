@@ -37,12 +37,17 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-move"), i + 1 < Comman
 }
 
 if let i = CommandLine.arguments.firstIndex(of: "--render-monsoon"), i + 1 < CommandLine.arguments.count {
-    MonsoonPreview.render(to: CommandLine.arguments[i + 1])
+    SeasonPreview.monsoon(to: CommandLine.arguments[i + 1])
+    exit(0)
+}
+
+if let i = CommandLine.arguments.firstIndex(of: "--render-summer"), i + 1 < CommandLine.arguments.count {
+    SeasonPreview.summer(to: CommandLine.arguments[i + 1])
     exit(0)
 }
 
 if CommandLine.arguments.contains("--test-seasons") {
-    MonsoonPreview.testSwitching()
+    SeasonPreview.testSwitching()
     exit(0)
 }
 

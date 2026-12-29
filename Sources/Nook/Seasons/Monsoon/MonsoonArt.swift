@@ -3,20 +3,7 @@ import SpriteKit
 
 /// Everything drawn for the rainy season: drops, splashes, puddles, the rainbow, and the
 /// visitors who love wet weather. All in code, drawn once and shared.
-enum MonsoonArt {
-    private static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-    private static func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor { VisitorArt.rgb(hex, a) }
-    private static func oval(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: CGColor, _ turn: CGFloat = 0) {
-        VisitorArt.ellipse(c, p(x, y), w, h, color, rotate: turn)
-    }
-    private static func shape(_ c: CGContext, _ color: CGColor, _ build: (CGMutablePath) -> Void) {
-        let path = CGMutablePath(); build(path); path.closeSubpath()
-        c.setFillColor(color); c.addPath(path); c.fillPath()
-    }
-    private static func gradient(_ colors: [CGColor], _ stops: [CGFloat]) -> CGGradient {
-        CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: stops)!
-    }
-
+enum MonsoonArt: ArtKit {
     // MARK: - Water
 
     /// A falling drop: a thin streak, brightest at its lower end.

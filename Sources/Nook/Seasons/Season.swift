@@ -2,7 +2,7 @@ import QuartzCore
 import SpriteKit
 
 /// A season (winter, autumn, spring, rain…) supplies the scene drawn on each screen.
-/// Winter and Monsoon are built; new seasons plug in by implementing this protocol.
+/// Winter, Monsoon and Summer are built; new seasons plug in by implementing this protocol.
 protocol Season {
     var id: String { get }
     var displayName: String { get }
@@ -39,6 +39,11 @@ class SeasonScene: SKScene {
     var rainAmount: RainAmount = .medium
     var thunderOn = true
     var rainbowOn = false
+    /// Summer's own settings.
+    var sunLevel: Double = 0.66
+    var bubbleLevel: Double = 0.66
+    var wavesOn = true
+    var sunsetOn = false
     var energySaving = false
 
     init(screenFrame: CGRect, visibleTop: CGFloat) {
@@ -104,7 +109,7 @@ class SeasonScene: SKScene {
     /// Called several times a second with the current windows (front-to-back) and what changed.
     func windowsDidUpdate(_ windows: [TrackedWindow], events: [WindowEvent], dockRect: CGRect?) {}
 
-    /// Clears whatever has settled: snow in winter, puddles in the monsoon.
+    /// Clears whatever has settled: snow in winter, puddles in the monsoon, sand in summer.
     func brushAllSnowOff() {}
 
     /// Converts a global rect to this scene's local coordinates.

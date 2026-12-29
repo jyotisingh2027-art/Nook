@@ -207,6 +207,10 @@ final class OverlayController: WindowTrackerObserver {
             o.scene.rainAmount = Settings.shared.rainAmount
             o.scene.thunderOn = Settings.shared.lightningOn
             o.scene.rainbowOn = Settings.shared.rainbowOn
+            o.scene.sunLevel = Settings.shared.sunshine.level
+            o.scene.bubbleLevel = Settings.shared.bubbles.level
+            o.scene.wavesOn = Settings.shared.wavesOn
+            o.scene.sunsetOn = Settings.shared.sunsetOn
             o.scene.giftLayer.isActive = giftsOn
             o.scene.snowballLayer.isActive = snowballsOn
             o.scene.giftLayer.isFrozen = Settings.shared.gamePaused
@@ -369,9 +373,9 @@ final class OverlayController: WindowTrackerObserver {
         let snowOff = Settings.shared.isPaused
         let awake = !screensAsleep && sessionActive
         let active = !snowOff && awake
-        // With the weather paused, Nook stays on screen only for your decorations and the rainbow.
-        let rainbow = Settings.shared.season == .monsoon && Settings.shared.rainbowOn
-        let showWindows = !snowOff || rainbow || hasVisibleDecorations
+        // With the weather paused, Nook stays on screen only for your decorations and the rainbow or sunset.
+        let skyOn = Settings.shared.skyStaysOn
+        let showWindows = !snowOff || skyOn || hasVisibleDecorations
         var anyRunning = false
 
         for (i, o) in overlays.enumerated() {
@@ -384,11 +388,11 @@ final class OverlayController: WindowTrackerObserver {
             let visible = o.window.occlusionState.contains(.visible)
             let run = showWindows && awake && visible && !coveredScreens.contains(i)
             if o.view.isPaused == run { o.view.isPaused = !run }
-            anyRunning = anyRunning || (run && (!snowOff || rainbow))
+            anyRunning = anyRunning || (run && (!snowOff || skyOn))
         }
         applyEnergySettings()
 
-        if active || (rainbow && awake) {          // the rainbow keeps behind windows as they move
+        if active || (skyOn && awake) {          // the rainbow and sunset keep behind windows as they move
             tracker.idle = !anyRunning
             tracker.start()
         } else {

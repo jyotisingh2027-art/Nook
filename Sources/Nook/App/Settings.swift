@@ -91,7 +91,7 @@ enum FogAmount: String, CaseIterable {
     }
 }
 
-/// The seasons. Winter and Monsoon are here now; the others are being built.
+/// The seasons. Winter, Summer and Monsoon are here now; the others are being built.
 enum SeasonChoice: String, CaseIterable {
     case winter, spring, summer, monsoon, autumn
 
@@ -107,12 +107,20 @@ enum SeasonChoice: String, CaseIterable {
         }
     }
 
-    var isAvailable: Bool { self == .winter || self == .monsoon }
+    var isAvailable: Bool { self == .winter || self == .monsoon || self == .summer }
 
-    /// What falls from the sky, for "Pause …" and "Resume …".
-    var weather: String { self == .monsoon ? "Rain" : "Snow" }
+    /// What's going on outside, for "Pause …" and "Resume …".
+    var weather: String { self == .monsoon ? "Rain" : self == .summer ? "Summer" : "Snow" }
+    /// What settles on windows and the Dock.
+    var settles: String { self == .summer ? "Sand" : weather }
 
-    func make() -> Season { self == .monsoon ? MonsoonSeason() : WinterSeason() }
+    func make() -> Season {
+        switch self {
+        case .monsoon: return MonsoonSeason()
+        case .summer: return SummerSeason()
+        default: return WinterSeason()
+        }
+    }
 }
 
 /// Only one mode runs at a time.
@@ -174,6 +182,32 @@ final class Settings {
         get { !defaults.bool(forKey: "rainVisitorsOff") }
         set { defaults.set(!newValue, forKey: "rainVisitorsOff"); changed() }
     }
+
+    // Summer
+    var sunshine: FogAmount {
+        get { FogAmount(rawValue: defaults.string(forKey: "sunshine") ?? "") ?? .medium }
+        set { defaults.set(newValue.rawValue, forKey: "sunshine"); changed() }
+    }
+    var bubbles: FogAmount {
+        get { FogAmount(rawValue: defaults.string(forKey: "bubbles") ?? "") ?? .medium }
+        set { defaults.set(newValue.rawValue, forKey: "bubbles"); changed() }
+    }
+    var wavesOn: Bool {
+        get { !defaults.bool(forKey: "wavesOff") }
+        set { defaults.set(!newValue, forKey: "wavesOff"); changed() }
+    }
+    /// The sunset and fireflies stay until they're switched off, even while summer is paused.
+    var sunsetOn: Bool {
+        get { defaults.bool(forKey: "sunsetOn") }
+        set { defaults.set(newValue, forKey: "sunsetOn"); changed() }
+    }
+    /// Crabs, turtles, flamingos and the others on the beach.
+    var beachVisitorsOn: Bool {
+        get { !defaults.bool(forKey: "beachVisitorsOff") }
+        set { defaults.set(!newValue, forKey: "beachVisitorsOff"); changed() }
+    }
+    /// Something in this season's sky stays on while the weather is paused: the rainbow or the sunset.
+    var skyStaysOn: Bool { (season == .monsoon && rainbowOn) || (season == .summer && sunsetOn) }
 
     var snowAmount: SnowAmount {
         get { SnowAmount(rawValue: defaults.string(forKey: "snowAmount") ?? "") ?? .medium }

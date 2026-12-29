@@ -67,6 +67,20 @@ About every 5 to 12 seconds in a Downpour, 10 to 22 in Rain, and 20 to 40 in a D
 **The lightning bothers me. Can I turn it off?**
 Yes. Click Monsoon in the menu, then Lightning. It's a short flash with no sound, and it stays off by itself if Reduce motion is on in your Mac's Accessibility settings.
 
+## Summer {#summer}
+
+**How do I turn on summer?**
+Click the eyes in the menu bar, then click Summer. Click Winter or Monsoon to change back.
+
+**What can I change?**
+Sunshine and Bubbles can be Off, Low, Medium or High. Sea Waves and Beach Visitors can be turned on or off. Brush Sand Off Windows clears the sand, and Pause Summer stops everything until you want it back.
+
+**Who are the beach visitors?**
+A waving crab, a turtle with her babies, a flamingo who rests on one leg, a child with an ice cream, and a runaway beach ball. If Sea Waves is on, dolphins sometimes leap out of the water too.
+
+**How do I see the sunset?**
+Click Summer in the menu, then Sunset and Fireflies. It stays until you click it again, even while summer is paused. It shows on your desktop, behind your open windows.
+
 ## Winter visitors {#visitors}
 
 **Who are the visitors?**

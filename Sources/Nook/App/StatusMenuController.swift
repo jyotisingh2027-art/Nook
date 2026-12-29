@@ -104,8 +104,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         // First the things that work all year: games, photos, wallpaper and decorations.
-        // Each season's own things are gathered in `winter` and `monsoon`, and listed under their headings below.
-        let winter = NSMenu(), monsoon = NSMenu()
+        // Each season's own things are gathered in `winter`, `summer` and `monsoon`, and listed under their headings below.
+        let winter = NSMenu(), summer = NSMenu(), monsoon = NSMenu()
         func icon(_ symbol: String) -> NSImage? { NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
 
         // Play Game
@@ -296,6 +296,15 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         monsoon.addItem(option("Rainy Visitors (frogs, ducks, paper boats, peacock)", "tortoise.fill", #selector(toggleRainVisitors), on: settings.rainVisitorsOn))
         monsoon.addItem(option("Rainbow", "rainbow", #selector(toggleRainbow), on: settings.rainbowOn))
 
+        // Summer
+        summer.addItem(levels("Sunshine", "sun.max.fill", FogAmount.allCases.map { ($0.title, $0.rawValue, $0 == settings.sunshine) }, #selector(pickSunshine(_:))))
+        summer.addItem(levels("Bubbles", "bubbles.and.sparkles.fill", FogAmount.allCases.map { ($0.title, $0.rawValue, $0 == settings.bubbles) }, #selector(pickBubbles(_:))))
+        summer.addItem(option("Brush Sand Off Windows", "wind", #selector(clearSnow), enabled: !settings.isPaused))
+        if !DockInfo.canMeasureExactly { summer.addItem(option("Fit Dock Sand Exactly…", "dock.rectangle", #selector(fitDockSnow))) }
+        summer.addItem(option("Sea Waves", "water.waves", #selector(toggleWaves), on: settings.wavesOn))
+        summer.addItem(option("Beach Visitors (crabs, turtles, flamingo, ice cream)", "fish.fill", #selector(toggleBeachVisitors), on: settings.beachVisitorsOn))
+        summer.addItem(option("Sunset and Fireflies", "sunset.fill", #selector(toggleSunset), on: settings.sunsetOn))
+
         // Snow amount
         let amountItem = NSMenuItem(title: "Snow Amount", action: nil, keyEquivalent: "")
         let amountMenu = NSMenu()
@@ -355,7 +364,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
         // Pausing stops whichever weather is on.
         var pauses: [SeasonChoice: NSMenuItem] = [:]
-        for (season, list) in [(SeasonChoice.winter, winter), (.monsoon, monsoon)] {
+        for (season, list) in [(SeasonChoice.winter, winter), (.summer, summer), (.monsoon, monsoon)] {
             let pause = option("", "", #selector(togglePause))
             pauses[season] = pause
             list.addItem(pause)
@@ -383,7 +392,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             row.onClick = { [weak self] in self?.clickSeason(season) }
             item.view = row
             menu.addItem(item)
-            let list = season == .monsoon ? monsoon : winter
+            let list = season == .monsoon ? monsoon : season == .summer ? summer : winter
             let drawer = list.items
             for option in drawer {
                 list.removeItem(option)
@@ -519,6 +528,33 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         Analytics.shared.send("Setting.rainbow", ["on": Settings.shared.rainbowOn ? "true" : "false"])
     }
 
+    @objc private func pickSunshine(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
+        Settings.shared.sunshine = amount
+        Analytics.shared.send("Setting.sunshine", ["level": amount.rawValue])
+    }
+
+    @objc private func pickBubbles(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
+        Settings.shared.bubbles = amount
+        Analytics.shared.send("Setting.bubbles", ["level": amount.rawValue])
+    }
+
+    @objc private func toggleWaves() {
+        Settings.shared.wavesOn.toggle()
+        Analytics.shared.send("Setting.waves", ["on": Settings.shared.wavesOn ? "true" : "false"])
+    }
+
+    @objc private func toggleBeachVisitors() {
+        Settings.shared.beachVisitorsOn.toggle()
+        Analytics.shared.send("Setting.beachVisitors", ["on": Settings.shared.beachVisitorsOn ? "true" : "false"])
+    }
+
+    @objc private func toggleSunset() {
+        Settings.shared.sunsetOn.toggle()
+        Analytics.shared.send("Setting.sunset", ["on": Settings.shared.sunsetOn ? "true" : "false"])
+    }
+
     @objc private func pickFog(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
         Settings.shared.fogAmount = amount
@@ -574,7 +610,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     @objc private func fitDockSnow() {
         let alert = NSAlert()
-        let weather = Settings.shared.season.weather.lowercased()
+        let weather = Settings.shared.season.settles.lowercased()
         alert.messageText = "Fit \(weather) to the Dock exactly"
         alert.informativeText = "macOS only tells apps the Dock's exact width if you allow it. Nook uses this only to measure the Dock, nothing else.\n\nClick Continue, then turn on Nook in System Settings → Privacy & Security → Accessibility. The \(weather) will line up with the Dock shortly after."
         alert.addButton(withTitle: "Continue")
