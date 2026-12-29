@@ -761,7 +761,7 @@ private final class SeasonRowView: NSView {
             NSColor.controlAccentColor.setFill()
             NSBezierPath(roundedRect: bounds.insetBy(dx: 5, dy: 0), xRadius: 4, yRadius: 4).fill()
         }
-        let ink: NSColor = lit ? .white : .labelColor
+        let ink: NSColor = lit ? .white : .textColor
         func symbol(_ name: String, _ size: CGFloat, _ weight: NSFont.Weight, at x: CGFloat) {
             let style = NSImage.SymbolConfiguration(pointSize: size, weight: weight).applying(.init(paletteColors: [ink]))
             guard let i = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(style) else { return }
