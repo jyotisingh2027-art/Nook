@@ -51,6 +51,11 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-spring"), i + 1 < Comm
     exit(0)
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--render-autumn"), i + 1 < CommandLine.arguments.count {
+    SeasonPreview.autumn(to: CommandLine.arguments[i + 1])
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--test-seasons") {
     SeasonPreview.testSwitching()
     exit(0)

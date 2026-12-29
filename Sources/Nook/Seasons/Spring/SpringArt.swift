@@ -28,6 +28,13 @@ enum SpringArt: ArtKit {
     /// A blossoming branch that reaches in from a top corner (420 × 230).
     static let branchSize = CGSize(width: 420, height: 230)
     static let branches: [SKTexture] = [false, true].map { flip in
+        bough(flip: flip) { c, q, i, size, turn in
+            if i % 4 == 2 { oval(c, q.x + 8, q.y - 8, 15, 6.5, rgb(0x9CCB72), turn / 2) }
+            blossom(c, q, size, turn, [0xFFD3E1, 0xFFBDD3, 0xFFEAF1][i % 3])
+        }
+    }
+    /// The branch itself; `dress` draws whatever grows on it (place, number, size, turn).
+    static func bough(flip: Bool, crowd: CGFloat = 1, _ dress: @escaping (CGContext, CGPoint, Int, CGFloat, CGFloat) -> Void) -> SKTexture {
         picture(420, 230, scale: 2) { c in
             if flip { c.translateBy(x: 420, y: 0); c.scaleBy(x: -1, y: 1) }
             let limbs: [(CGPoint, CGPoint, CGPoint, CGFloat)] = [
@@ -47,12 +54,11 @@ enum SpringArt: ArtKit {
             var n: CGFloat = 0
             func next(_ k: CGFloat) -> CGFloat { n += 1; return abs(sin(n * 12.9898 + k * 4.1) * 43758.5453).truncatingRemainder(dividingBy: 1) }
             for (k, l) in limbs.enumerated() {
-                let count = [20, 13, 9, 11, 7, 6][k]
+                let count = Int(CGFloat([20, 13, 9, 11, 7, 6][k]) * crowd)
                 for i in 0..<count {
                     let t = 0.2 + 0.82 * CGFloat(i) / CGFloat(count - 1), m = at(l, min(1, t)), spread: CGFloat = 15
                     let q = p(m.x + (next(1) - 0.5) * 2 * spread, m.y + (next(2) - 0.5) * 2 * spread)
-                    if i % 4 == 2 { oval(c, q.x + 8, q.y - 8, 15, 6.5, rgb(0x9CCB72), next(3) * 3) }
-                    blossom(c, q, 12 + next(4) * 9, next(5) * 6, [0xFFD3E1, 0xFFBDD3, 0xFFEAF1][i % 3])
+                    dress(c, q, i, 12 + next(4) * 9, next(5) * 6)
                 }
             }
         }

@@ -20,7 +20,7 @@ To learn how Nook is used and what to improve, Nook sends anonymous usage counts
 - which game was played and its score
 - which built-in wallpaper was chosen (for your own photos, only that it was "your own", never the file or its name)
 - which decorations were added or removed
-- which season you pick, and changes to its options (such as snow, rain, sunshine, blossom, sunset and visitors)
+- which season you pick, and changes to its options (such as snow, rain, sunshine, blossom, leaves and visitors)
 - that the Photo Booth or album was opened, a photo was uploaded, or something was downloaded or added to the album, and which layout, filter and backdrop were used (never the photos or your words)
 - whether the New Year fireworks were shown
 - the Nook version, macOS version, type of Mac chip and language setting

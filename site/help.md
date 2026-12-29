@@ -95,6 +95,20 @@ A waving crab, a turtle with her babies, a flamingo who rests on one leg, a chil
 **How do I see the sunset?**
 Click Summer in the menu, then Sunset and Fireflies. It stays until you click it again, even while summer is paused. It shows on your desktop, behind your open windows.
 
+## Autumn {#autumn}
+
+**How do I turn on autumn?**
+Click the eyes in the menu bar, then click Autumn. Click another season to change.
+
+**What can I change?**
+Falling Leaves and Morning Mist can be Off, Low, Medium or High. Gusts of Wind, Maple Branches and Autumn Visitors can be turned on or off. Blow Leaves Off Windows clears the piles, and Pause Autumn stops everything until you want it back.
+
+**Who are the autumn visitors?**
+A squirrel with an acorn, a fox and her cub, an owl, a mouse with a leaf umbrella, and a child who loves jumping in the leaves.
+
+**How do I see the harvest moon?**
+Click Autumn in the menu, then Harvest Moon and Geese. It stays until you click it again, even while autumn is paused. It shows on your desktop, behind your open windows.
+
 ## Winter visitors {#visitors}
 
 **Who are the visitors?**

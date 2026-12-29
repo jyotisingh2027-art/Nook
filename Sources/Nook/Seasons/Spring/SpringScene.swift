@@ -23,10 +23,10 @@ final class SpringScene: LedgeScene {
     }
     private struct Balloon { let node: SKSpriteNode; var x: CGFloat; let height, speed, phase: CGFloat }
 
-    private let air = SKNode(), wings = SKNode(), sky = SKNode(), boughs = SpringArt.branches.map { SKSpriteNode(texture: $0) }
+    private let air = SKNode(), wings = SKNode(), sky = SKNode(), boughs = Boughs(SpringArt.branches)
     private let visitors = SpringVisitors()
     private var petals: [Petal] = [], butterflies: [Butterfly] = [], balloons: [Balloon] = []
-    private var skyClock: CGFloat = 0, balloonsShown: CGFloat = 0, boughsShown: CGFloat = 0
+    private var skyClock: CGFloat = 0, balloonsShown: CGFloat = 0
 
     override var patchTexture: SKTexture { SpringArt.grass }
     override var bitTexture: SKTexture { SpringArt.petals[0] }
@@ -39,9 +39,9 @@ final class SpringScene: LedgeScene {
     override init(screenFrame: CGRect, visibleTop: CGFloat) {
         super.init(screenFrame: screenFrame, visibleTop: visibleTop)
         sky.zPosition = 0.1; air.zPosition = 5; settled.zPosition = 10; wings.zPosition = 19
-        for (i, b) in boughs.enumerated() { b.zPosition = 0.5 + 0.1 * CGFloat(i); b.alpha = 0 }
+        boughs.layer.zPosition = 0.5
         addChild(sky)                                    // not with the weather: balloons fly while spring is paused too
-        weatherNodes = boughs + [air, settled, visitors.layer, wings]
+        weatherNodes = [boughs.layer, air, settled, visitors.layer, wings]
         weatherNodes.forEach(addChild)
         visitors.ledges = { [unowned self] in self.ledges }
     }
@@ -49,7 +49,7 @@ final class SpringScene: LedgeScene {
 
     override func weatherStep(_ dt: CGFloat) {
         movePetals(dt)
-        moveBoughs(dt)
+        boughs.step(dt, on: branchesOn, in: self, clock: CGFloat(clock))
         for l in order { for p in l.patches { p.level = min(1, p.level + dt * 0.012) } }        // everything grows
         visitors.step(dt: dt, visibleTop: visibleTop)
         moveButterflies(dt)
@@ -91,22 +91,6 @@ final class SpringScene: LedgeScene {
         let n = SKSpriteNode(texture: SpringArt.petals.randomElement()!)
         n.size = CGSize(width: s, height: s * 0.5); n.position = CGPoint(x: x, y: l.y + s * 0.2); n.zPosition = 6; n.zRotation = .random(in: -0.3...0.3)
         play(n, in: settled, [(0, 1), (5, 1), (7, 0)])
-    }
-
-    // MARK: - Branches
-
-    private func moveBoughs(_ dt: CGFloat) {
-        boughsShown += ((branchesOn ? 1 : 0) - boughsShown) * min(1, dt * 1.6)
-        let on = boughsShown > 0.01, t = CGFloat(clock)
-        for (i, b) in boughs.enumerated() {
-            if b.isHidden == on { b.isHidden = !on }
-            guard on else { continue }
-            let k: CGFloat = i == 0 ? 1 : 0.78, s = SpringArt.branchSize, w = s.width * k, h = s.height * k
-            b.size = CGSize(width: w, height: h); b.anchorPoint = CGPoint(x: 0, y: 1); b.alpha = boughsShown
-            // It reaches a little past the corner, so swaying never shows its cut end.
-            b.position = CGPoint(x: (i == 0 ? -8 : size.width - w + 8) + sin(t * 0.8 + CGFloat(i)) * 3.5, y: visibleTop + 8 + sin(t * 1.1 + CGFloat(i) * 2) * 2.5)
-            keepBehindWindows(b)
-        }
     }
 
     // MARK: - Flowers

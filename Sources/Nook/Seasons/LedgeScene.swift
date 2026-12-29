@@ -50,6 +50,8 @@ class LedgeScene: SeasonScene {
     var patchSpacing: CGFloat { 190 }
     var patchWidth: ClosedRange<CGFloat> { 70...150 }
     var patchHeight: (low: CGFloat, high: CGFloat) { (2.5, 9.5) }
+    /// How fast flying bits fall; light things like leaves float a little and turn.
+    var bitGravity: CGFloat { 750 }
     /// Runs every frame, even while the weather is paused.
     func alwaysStep(_ dt: CGFloat) {}
     func weatherStep(_ dt: CGFloat) {}
@@ -100,6 +102,7 @@ class LedgeScene: SeasonScene {
         guard bits.count < 260 else { return }
         let n = SKSpriteNode(texture: bitTexture)
         n.size = CGSize(width: s, height: s * 1.15); n.position = p; n.zPosition = 15
+        if bitGravity < 500 { n.zRotation = .random(in: 0...6.28) }
         settled.addChild(n)
         bits.append(Bit(node: n, pos: p, vel: v, visibleFor: visibleFor))
     }
@@ -109,7 +112,7 @@ class LedgeScene: SeasonScene {
         while i < bits.count {
             var d = bits[i]
             let y0 = d.pos.y
-            d.vel.dy -= 750 * dt; d.visibleFor -= dt
+            d.vel.dy -= bitGravity * dt; d.visibleFor -= dt
             d.pos.x += d.vel.dx * dt; d.pos.y += d.vel.dy * dt
             var gone = d.pos.y < -15
             if d.vel.dy < 0, let l = landing(x: d.pos.x, from: y0, to: d.pos.y) { bitLanded(l, x: d.pos.x); gone = true }
@@ -234,6 +237,32 @@ class LedgeScene: SeasonScene {
             settled.addChild(p.node); l.patches.append(p)
         }
         return l
+    }
+}
+
+/// Branches reaching in from the two top corners, swaying gently behind the windows.
+final class Boughs {
+    let layer = SKNode()
+    private let nodes: [SKSpriteNode]
+    private var shown: CGFloat = 0
+
+    init(_ textures: [SKTexture]) {
+        nodes = textures.map { SKSpriteNode(texture: $0) }
+        for (i, b) in nodes.enumerated() { b.zPosition = 0.01 * CGFloat(i); b.anchorPoint = CGPoint(x: 0, y: 1); layer.addChild(b) }
+    }
+
+    func step(_ dt: CGFloat, on: Bool, in scene: LedgeScene, clock t: CGFloat, sway: CGFloat = 1) {
+        shown += ((on ? 1 : 0) - shown) * min(1, dt * 1.6)
+        for (i, b) in nodes.enumerated() {
+            let hide = shown < 0.01
+            if b.isHidden != hide { b.isHidden = hide }
+            guard !hide else { continue }
+            let k: CGFloat = i == 0 ? 1 : 0.78, w = SpringArt.branchSize.width * k
+            b.size = CGSize(width: w, height: SpringArt.branchSize.height * k); b.alpha = shown
+            // It reaches a little past the corner, so swaying never shows its cut end.
+            b.position = CGPoint(x: (i == 0 ? -8 : scene.size.width - w + 8) + sin(t * 0.8 + CGFloat(i)) * 3.5, y: scene.visibleTop + 8 + sin(t * 1.1 + CGFloat(i) * 2) * 2.5 * min(2.4, sway))
+            scene.keepBehindWindows(b)
+        }
     }
 }
 

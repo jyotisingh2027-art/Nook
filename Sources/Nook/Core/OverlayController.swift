@@ -203,7 +203,7 @@ final class OverlayController: WindowTrackerObserver {
             o.scene.snowDensity = amount.density
             o.scene.snowSpeed = amount.speed
             o.scene.snowBuildUp = amount.buildUp
-            o.scene.fogLevel = (choice == .monsoon ? Settings.shared.mistAmount : Settings.shared.fogAmount).level
+            o.scene.fogLevel = (choice == .monsoon ? Settings.shared.mistAmount : choice == .autumn ? Settings.shared.autumnMist : Settings.shared.fogAmount).level
             o.scene.rainAmount = Settings.shared.rainAmount
             o.scene.thunderOn = Settings.shared.lightningOn
             o.scene.rainbowOn = Settings.shared.rainbowOn
@@ -213,7 +213,10 @@ final class OverlayController: WindowTrackerObserver {
             o.scene.sunsetOn = Settings.shared.sunsetOn
             o.scene.petalLevel = Settings.shared.petals.level
             o.scene.butterflyLevel = Settings.shared.butterflies.level
-            o.scene.branchesOn = Settings.shared.branchesOn
+            o.scene.branchesOn = choice == .autumn ? Settings.shared.mapleOn : Settings.shared.branchesOn
+            o.scene.leafLevel = Settings.shared.leaves.level
+            o.scene.gustsOn = Settings.shared.gustsOn
+            o.scene.moonOn = Settings.shared.moonOn
             o.scene.balloonsOn = Settings.shared.balloonsOn
             o.scene.giftLayer.isActive = giftsOn
             o.scene.snowballLayer.isActive = snowballsOn
@@ -377,7 +380,7 @@ final class OverlayController: WindowTrackerObserver {
         let snowOff = Settings.shared.isPaused
         let awake = !screensAsleep && sessionActive
         let active = !snowOff && awake
-        // With the weather paused, Nook stays on screen only for your decorations and the rainbow, sunset or balloons.
+        // With the weather paused, Nook stays on screen only for your decorations and the rainbow, sunset, balloons or moon.
         let skyOn = Settings.shared.skyStaysOn
         let showWindows = !snowOff || skyOn || hasVisibleDecorations
         var anyRunning = false

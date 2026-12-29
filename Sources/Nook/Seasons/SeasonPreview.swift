@@ -1,7 +1,7 @@
 import AppKit
 import SpriteKit
 
-/// Developer previews (`Nook --render-monsoon <folder>`, `--render-summer`, `--render-spring`): the season's drawings, and
+/// Developer previews (`Nook --render-monsoon <folder>`, `--render-summer`, `--render-spring`, `--render-autumn`): the season's drawings, and
 /// its scene over a pretend desktop with a window and Dock. Set NOOK_VISITOR_DEMO=1 so visitors come quickly.
 enum SeasonPreview {
     static func monsoon(to folder: String) {
@@ -11,6 +11,18 @@ enum SeasonPreview {
         render(MonsoonSeason(), to: folder, art: art, sky: (0x33475C, 0x7F95A6)) { step, scene in
             if step == 300 { (scene as? MonsoonScene)?.lightning() }
             if step == 1260 { scene.rainbowOn = true }
+        }
+    }
+
+    static func autumn(to folder: String) {
+        var art: [SKTexture] = [AutumnArt.squirrelRun[0], AutumnArt.squirrelRun[2], AutumnArt.squirrelEat[0], AutumnArt.squirrelEat[1], AutumnArt.foxWalk[0], AutumnArt.owlStand, AutumnArt.owlLooks[1], AutumnArt.owlHop, AutumnArt.mouseWalk[0]]
+        art += [AutumnArt.child(.stepA, 0), AutumnArt.child(.pass, 1), AutumnArt.child(.jump, 2)]
+        art += AutumnArt.leaves + AutumnArt.piles
+        art += AutumnArt.finds.map(\.texture)
+        art += AutumnArt.goose + [AutumnArt.gust]
+        render(AutumnSeason(), to: folder, art: art, sky: (0x86B4D2, 0xF3E3C6)) { step, scene in
+            if step == 680 { (scene as? AutumnScene)?.gustSoon() }
+            if step == 1225 { scene.moonOn = true }
         }
     }
 
@@ -85,11 +97,11 @@ enum SeasonPreview {
 }
 
 extension SeasonPreview {
-    /// Developer check (`Nook --test-seasons [spring|summer]`): switches seasons on the real screen, measures the work, then puts your settings back.
+    /// Developer check (`Nook --test-seasons [spring|summer|autumn]`): switches seasons on the real screen, measures the work, then puts your settings back.
     static func testSwitching() {
         NSApplication.shared.setActivationPolicy(.accessory)
         setbuf(stdout, nil)
-        let s = Settings.shared, old = (s.season, s.isPaused, s.rainAmount, s.rainbowOn, s.sunsetOn, s.balloonsOn)
+        let s = Settings.shared, old = (s.season, s.isPaused, s.rainAmount, s.rainbowOn, s.sunsetOn, s.balloonsOn, s.moonOn)
         let overlay = OverlayController(season: s.season.make())
         overlay.start()
         func cpu() -> Double { var r = rusage(); getrusage(RUSAGE_SELF, &r); return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6 }
@@ -101,7 +113,13 @@ extension SeasonPreview {
             print("   windows: \(all)")
             print("\(label): \(scenes) CPU \(Int((cpu() - a) / seconds * 100))%")
         } }
-        if CommandLine.arguments.contains("spring") {
+        if CommandLine.arguments.contains("autumn") {
+            s.isPaused = false; s.moonOn = false; s.season = .autumn; check("autumn", 8)
+            overlay.brushAllSnowOff(); s.moonOn = true; check("autumn and moon", 4)
+            s.isPaused = true; check("moon, autumn paused", 4)
+            s.moonOn = false; check("all off", 2)
+            s.isPaused = false; s.season = .spring; check("spring after", 2)
+        } else if CommandLine.arguments.contains("spring") {
             s.isPaused = false; s.balloonsOn = false; s.season = .spring; check("spring", 5)
             overlay.brushAllSnowOff(); s.balloonsOn = true; check("spring and balloons", 4)
             s.isPaused = true; check("balloons, spring paused", 4)
@@ -122,7 +140,7 @@ extension SeasonPreview {
             s.rainbowOn = false; check("all off", 2)
             s.isPaused = false; s.season = .winter; check("winter again", 2)
         }
-        s.season = old.0; s.isPaused = old.1; s.rainAmount = old.2; s.rainbowOn = old.3; s.sunsetOn = old.4; s.balloonsOn = old.5
+        s.season = old.0; s.isPaused = old.1; s.rainAmount = old.2; s.rainbowOn = old.3; s.sunsetOn = old.4; s.balloonsOn = old.5; s.moonOn = old.6
         print("settings put back: \(s.season == old.0 && s.isPaused == old.1)")
     }
 }

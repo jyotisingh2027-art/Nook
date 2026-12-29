@@ -91,7 +91,7 @@ enum FogAmount: String, CaseIterable {
     }
 }
 
-/// The seasons. All but Autumn are here now; the others are being built.
+/// The seasons.
 enum SeasonChoice: String, CaseIterable {
     case winter, spring, summer, monsoon, autumn
 
@@ -107,25 +107,24 @@ enum SeasonChoice: String, CaseIterable {
         }
     }
 
-    var isAvailable: Bool { self != .autumn }
-
     /// What's going on outside, for "Pause …" and "Resume …".
     var weather: String {
         switch self {
         case .monsoon: return "Rain"
-        case .summer, .spring: return title
-        default: return "Snow"
+        case .spring, .summer, .autumn: return title
+        case .winter: return "Snow"
         }
     }
     /// What settles on windows and the Dock.
-    var settles: String { self == .summer ? "Sand" : self == .spring ? "Flowers" : weather }
+    var settles: String { self == .summer ? "Sand" : self == .spring ? "Flowers" : self == .autumn ? "Leaves" : weather }
 
     func make() -> Season {
         switch self {
         case .monsoon: return MonsoonSeason()
         case .summer: return SummerSeason()
         case .spring: return SpringSeason()
-        default: return WinterSeason()
+        case .autumn: return AutumnSeason()
+        case .winter: return WinterSeason()
         }
     }
 }
@@ -159,7 +158,7 @@ final class Settings {
 
     /// The season on the desktop right now.
     var season: SeasonChoice {
-        get { SeasonChoice(rawValue: defaults.string(forKey: "season") ?? "").flatMap { $0.isAvailable ? $0 : nil } ?? .winter }
+        get { SeasonChoice(rawValue: defaults.string(forKey: "season") ?? "") ?? .winter }
         set { defaults.set(newValue.rawValue, forKey: "season"); changed() }
     }
 
@@ -188,6 +187,34 @@ final class Settings {
     var rainVisitorsOn: Bool {
         get { !defaults.bool(forKey: "rainVisitorsOff") }
         set { defaults.set(!newValue, forKey: "rainVisitorsOff"); changed() }
+    }
+
+    // Autumn
+    var leaves: FogAmount {
+        get { FogAmount(rawValue: defaults.string(forKey: "leaves") ?? "") ?? .medium }
+        set { defaults.set(newValue.rawValue, forKey: "leaves"); changed() }
+    }
+    var autumnMist: FogAmount {
+        get { FogAmount(rawValue: defaults.string(forKey: "autumnMist") ?? "") ?? .off }
+        set { defaults.set(newValue.rawValue, forKey: "autumnMist"); changed() }
+    }
+    var gustsOn: Bool {
+        get { !defaults.bool(forKey: "gustsOff") }
+        set { defaults.set(!newValue, forKey: "gustsOff"); changed() }
+    }
+    var mapleOn: Bool {
+        get { !defaults.bool(forKey: "mapleOff") }
+        set { defaults.set(!newValue, forKey: "mapleOff"); changed() }
+    }
+    /// The harvest moon and geese stay until they're switched off, even while autumn is paused.
+    var moonOn: Bool {
+        get { defaults.bool(forKey: "moonOn") }
+        set { defaults.set(newValue, forKey: "moonOn"); changed() }
+    }
+    /// The squirrel, foxes, owl, mouse and the child who jumps in the leaves.
+    var autumnVisitorsOn: Bool {
+        get { !defaults.bool(forKey: "autumnVisitorsOff") }
+        set { defaults.set(!newValue, forKey: "autumnVisitorsOff"); changed() }
     }
 
     // Spring
@@ -237,8 +264,8 @@ final class Settings {
         get { !defaults.bool(forKey: "beachVisitorsOff") }
         set { defaults.set(!newValue, forKey: "beachVisitorsOff"); changed() }
     }
-    /// Something in this season's sky stays on while the weather is paused: the rainbow, the sunset or the balloons.
-    var skyStaysOn: Bool { (season == .monsoon && rainbowOn) || (season == .summer && sunsetOn) || (season == .spring && balloonsOn) }
+    /// Something in this season's sky stays on while the weather is paused: the rainbow, sunset, balloons or moon.
+    var skyStaysOn: Bool { (season == .monsoon && rainbowOn) || (season == .summer && sunsetOn) || (season == .spring && balloonsOn) || (season == .autumn && moonOn) }
 
     var snowAmount: SnowAmount {
         get { SnowAmount(rawValue: defaults.string(forKey: "snowAmount") ?? "") ?? .medium }
