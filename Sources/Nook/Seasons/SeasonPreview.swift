@@ -1,7 +1,7 @@
 import AppKit
 import SpriteKit
 
-/// Developer previews (`Nook --render-monsoon <folder>`, `Nook --render-summer <folder>`): the season's drawings, and
+/// Developer previews (`Nook --render-monsoon <folder>`, `--render-summer`, `--render-spring`): the season's drawings, and
 /// its scene over a pretend desktop with a window and Dock. Set NOOK_VISITOR_DEMO=1 so visitors come quickly.
 enum SeasonPreview {
     static func monsoon(to folder: String) {
@@ -12,6 +12,14 @@ enum SeasonPreview {
             if step == 300 { (scene as? MonsoonScene)?.lightning() }
             if step == 1260 { scene.rainbowOn = true }
         }
+    }
+
+    static func spring(to folder: String) {
+        var art: [SKTexture] = [SpringArt.henWalk[0], SpringArt.henPeck, SpringArt.chickWalk[0], SpringArt.hedgehogWalk[0], SpringArt.hedgehogBall[1], SpringArt.lambWalk[0], SpringArt.snail[0]]
+        art += [SpringArt.child(step: 1, pour: 0, 0), SpringArt.child(step: 0, pour: 1, 1), SpringArt.child(step: 0, pour: 2, 2)]
+        art += SpringArt.butterflies + SpringArt.blooms.map(\.texture)
+        art += SpringArt.petals + [SpringArt.grass, SpringArt.balloons[0], SpringArt.balloons[1]]
+        render(SpringSeason(), to: folder, art: art, sky: (0x7FC1EA, 0xE6F5E6)) { step, scene in if step == 1260 { scene.balloonsOn = true } }
     }
 
     static func summer(to folder: String) {
@@ -77,11 +85,11 @@ enum SeasonPreview {
 }
 
 extension SeasonPreview {
-    /// Developer check (`Nook --test-seasons [summer]`): switches seasons on the real screen, measures the work, then puts your settings back.
+    /// Developer check (`Nook --test-seasons [spring|summer]`): switches seasons on the real screen, measures the work, then puts your settings back.
     static func testSwitching() {
         NSApplication.shared.setActivationPolicy(.accessory)
         setbuf(stdout, nil)
-        let s = Settings.shared, old = (s.season, s.isPaused, s.rainAmount, s.rainbowOn, s.sunsetOn)
+        let s = Settings.shared, old = (s.season, s.isPaused, s.rainAmount, s.rainbowOn, s.sunsetOn, s.balloonsOn)
         let overlay = OverlayController(season: s.season.make())
         overlay.start()
         func cpu() -> Double { var r = rusage(); getrusage(RUSAGE_SELF, &r); return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6 }
@@ -93,7 +101,13 @@ extension SeasonPreview {
             print("   windows: \(all)")
             print("\(label): \(scenes) CPU \(Int((cpu() - a) / seconds * 100))%")
         } }
-        if CommandLine.arguments.contains("summer") {
+        if CommandLine.arguments.contains("spring") {
+            s.isPaused = false; s.balloonsOn = false; s.season = .spring; check("spring", 5)
+            overlay.brushAllSnowOff(); s.balloonsOn = true; check("spring and balloons", 4)
+            s.isPaused = true; check("balloons, spring paused", 4)
+            s.balloonsOn = false; check("all off", 2)
+            s.isPaused = false; s.season = .summer; check("summer after", 2)
+        } else if CommandLine.arguments.contains("summer") {
             s.isPaused = false; s.sunsetOn = false; s.season = .summer; check("summer", 5)
             overlay.brushAllSnowOff(); s.sunsetOn = true; check("summer and sunset", 4)
             s.isPaused = true; check("sunset, summer paused", 4)
@@ -108,7 +122,7 @@ extension SeasonPreview {
             s.rainbowOn = false; check("all off", 2)
             s.isPaused = false; s.season = .winter; check("winter again", 2)
         }
-        s.season = old.0; s.isPaused = old.1; s.rainAmount = old.2; s.rainbowOn = old.3; s.sunsetOn = old.4
+        s.season = old.0; s.isPaused = old.1; s.rainAmount = old.2; s.rainbowOn = old.3; s.sunsetOn = old.4; s.balloonsOn = old.5
         print("settings put back: \(s.season == old.0 && s.isPaused == old.1)")
     }
 }

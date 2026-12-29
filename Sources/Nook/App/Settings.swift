@@ -91,7 +91,7 @@ enum FogAmount: String, CaseIterable {
     }
 }
 
-/// The seasons. Winter, Summer and Monsoon are here now; the others are being built.
+/// The seasons. All but Autumn are here now; the others are being built.
 enum SeasonChoice: String, CaseIterable {
     case winter, spring, summer, monsoon, autumn
 
@@ -107,17 +107,24 @@ enum SeasonChoice: String, CaseIterable {
         }
     }
 
-    var isAvailable: Bool { self == .winter || self == .monsoon || self == .summer }
+    var isAvailable: Bool { self != .autumn }
 
     /// What's going on outside, for "Pause …" and "Resume …".
-    var weather: String { self == .monsoon ? "Rain" : self == .summer ? "Summer" : "Snow" }
+    var weather: String {
+        switch self {
+        case .monsoon: return "Rain"
+        case .summer, .spring: return title
+        default: return "Snow"
+        }
+    }
     /// What settles on windows and the Dock.
-    var settles: String { self == .summer ? "Sand" : weather }
+    var settles: String { self == .summer ? "Sand" : self == .spring ? "Flowers" : weather }
 
     func make() -> Season {
         switch self {
         case .monsoon: return MonsoonSeason()
         case .summer: return SummerSeason()
+        case .spring: return SpringSeason()
         default: return WinterSeason()
         }
     }
@@ -183,6 +190,30 @@ final class Settings {
         set { defaults.set(!newValue, forKey: "rainVisitorsOff"); changed() }
     }
 
+    // Spring
+    var petals: FogAmount {
+        get { FogAmount(rawValue: defaults.string(forKey: "petals") ?? "") ?? .medium }
+        set { defaults.set(newValue.rawValue, forKey: "petals"); changed() }
+    }
+    var butterflies: FogAmount {
+        get { FogAmount(rawValue: defaults.string(forKey: "butterflies") ?? "") ?? .medium }
+        set { defaults.set(newValue.rawValue, forKey: "butterflies"); changed() }
+    }
+    var branchesOn: Bool {
+        get { !defaults.bool(forKey: "branchesOff") }
+        set { defaults.set(!newValue, forKey: "branchesOff"); changed() }
+    }
+    /// The hot-air balloons stay until they're switched off, even while spring is paused.
+    var balloonsOn: Bool {
+        get { defaults.bool(forKey: "balloonsOn") }
+        set { defaults.set(newValue, forKey: "balloonsOn"); changed() }
+    }
+    /// The hen and chicks, lamb, hedgehog, snail and the child who waters the flowers.
+    var springVisitorsOn: Bool {
+        get { !defaults.bool(forKey: "springVisitorsOff") }
+        set { defaults.set(!newValue, forKey: "springVisitorsOff"); changed() }
+    }
+
     // Summer
     var sunshine: FogAmount {
         get { FogAmount(rawValue: defaults.string(forKey: "sunshine") ?? "") ?? .medium }
@@ -206,8 +237,8 @@ final class Settings {
         get { !defaults.bool(forKey: "beachVisitorsOff") }
         set { defaults.set(!newValue, forKey: "beachVisitorsOff"); changed() }
     }
-    /// Something in this season's sky stays on while the weather is paused: the rainbow or the sunset.
-    var skyStaysOn: Bool { (season == .monsoon && rainbowOn) || (season == .summer && sunsetOn) }
+    /// Something in this season's sky stays on while the weather is paused: the rainbow, the sunset or the balloons.
+    var skyStaysOn: Bool { (season == .monsoon && rainbowOn) || (season == .summer && sunsetOn) || (season == .spring && balloonsOn) }
 
     var snowAmount: SnowAmount {
         get { SnowAmount(rawValue: defaults.string(forKey: "snowAmount") ?? "") ?? .medium }

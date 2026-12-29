@@ -67,10 +67,24 @@ About every 5 to 12 seconds in a Downpour, 10 to 22 in Rain, and 20 to 40 in a D
 **The lightning bothers me. Can I turn it off?**
 Yes. Click Monsoon in the menu, then Lightning. It's a short flash with no sound, and it stays off by itself if Reduce motion is on in your Mac's Accessibility settings.
 
+## Spring {#spring}
+
+**How do I turn on spring?**
+Click the eyes in the menu bar, then click Spring. Click another season to change.
+
+**What can I change?**
+Cherry Blossom and Butterflies can be Off, Low, Medium or High. Blossom Branches and Spring Visitors can be turned on or off. Shake Petals Off Windows clears the flowers, which then grow back, and Pause Spring stops everything until you want it back.
+
+**Who are the spring visitors?**
+A hen with her chicks, a hedgehog who curls up and rolls, a skipping lamb, a snail, and a child with a watering can who helps the flowers grow.
+
+**How do I see the hot-air balloons?**
+Click Spring in the menu, then Hot-Air Balloons. They stay until you click it again, even while spring is paused. They float on your desktop, behind your open windows.
+
 ## Summer {#summer}
 
 **How do I turn on summer?**
-Click the eyes in the menu bar, then click Summer. Click Winter or Monsoon to change back.
+Click the eyes in the menu bar, then click Summer. Click another season to change.
 
 **What can I change?**
 Sunshine and Bubbles can be Off, Low, Medium or High. Sea Waves and Beach Visitors can be turned on or off. Brush Sand Off Windows clears the sand, and Pause Summer stops everything until you want it back.

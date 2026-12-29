@@ -15,7 +15,8 @@ Nook is a free macOS menu-bar app (Swift + SpriteKit, Swift Package, no Xcode pr
 - `App/`: AppDelegate, StatusMenuController (the menu), Settings, Analytics (TelemetryDeck), LoginItem (open at login, turned on once from /Applications), Links (Help / Share Feedback URLs).
 - `Core/`: OverlayController and OverlayWindow (one transparent non-activating panel per screen at Dock level + 1; mouse capture toggled by hit tests), DockInfo, PowerMonitor.
 - `Seasons/Winter/`: WinterScene, snow piles, WinterVisitors (snow plough with fountain spray emitters, shoveller, reindeer, bunnies), WinterFog, NewYear (fireworks).
-- `Seasons/LedgeScene.swift`: shared by Monsoon and Summer (use it for Spring and Autumn): ledges on windows and the Dock, patches that build up, flying bits, clock-driven effects, `keepBehindWindows` mask, `LedgeVisitors`. `ArtKit.swift` has the drawing helpers, `SeasonPreview.swift` the previews.
+- `Seasons/LedgeScene.swift`: shared by Spring, Summer and Monsoon (use it for Autumn): ledges on windows and the Dock, patches that build up, flying bits, clock-driven effects, `keepBehindWindows` mask, `LedgeVisitors`. `ArtKit.swift` has the drawing helpers, `SeasonPreview.swift` the previews.
+- `Seasons/Spring/`: SpringScene (petals, grass and flowers that grow, butterflies that land on them, blossom branches in the top corners, hot-air balloons that stay on while paused), SpringVisitors (hen and chicks, hedgehog, lamb, snail, child who waters the flowers), SpringArt. Dev: `Nook --render-spring <folder>`, `Nook --test-seasons spring`.
 - `Seasons/Summer/`: SummerScene (sun, sea with boat and dolphins, bubbles, sand with shells and castles, sunset with fireflies that stays on while paused), SummerVisitors (crab, turtles, flamingo, child with ice cream, beach ball), SummerArt. Dev: `Nook --render-summer <folder>`, `Nook --test-seasons summer`.
 - `Seasons/Monsoon/`: MonsoonScene (rain, splashes, puddles, window trickles, lightning, rainbow; effects run on the scene's own clock), MonsoonVisitors (frogs, ducks, child with umbrella, paper boat, peacock), MonsoonArt. Dev: `Nook --render-monsoon <folder>` (with NOOK_VISITOR_DEMO=1), `Nook --test-seasons`. `Settings.season` picks the season; OverlayController rebuilds the overlays when it changes.
 - `Decorations/`: model, store (hit testing, selection box with resize corners and rotate handle, live preview while choosing options in the menu), layer, renderer, options side panel in the menu.
@@ -25,7 +26,7 @@ Nook is a free macOS menu-bar app (Swift + SpriteKit, Swift Package, no Xcode pr
 
 ## Decisions the owner made
 
-- Menu order: Play Game, Photo Booth, Photo Album, Wallpaper and Decorations come first and are independent of any season; only snow, fog, visitors, fireworks and Pause Snow sit under Winter. Winter's options start folded away; clicking a season turns it on and slides them down (Summer and Monsoon work the same) (`SeasonRowView`). Check with `Nook --render-menu <path>`.
+- Menu order: Play Game, Photo Booth, Photo Album, Wallpaper and Decorations come first and are independent of any season; only snow, fog, visitors, fireworks and Pause Snow sit under Winter. Winter's options start folded away; clicking a season turns it on and slides them down (every season works the same) (`SeasonRowView`). Check with `Nook --render-menu <path>`.
 - Menu ends with Help, Share Feedback, Quit Nook. No Settings submenu, no usage-stats switch in the menu (tracking is disclosed in PRIVACY.md and on the website).
 - Winter app, not a Christmas app; KoiArt (koiart.app) is the closest competitor: don't copy its look or copy.
 - Keep answers short and in plain language; explain jargon.
@@ -35,7 +36,7 @@ Nook is a free macOS menu-bar app (Swift + SpriteKit, Swift Package, no Xcode pr
 ## Analytics (TelemetryDeck)
 
 - App ID `06ECDFA6-A79E-4CA9-95AF-D58E851EF83B`, namespace `com.jyotistudio`, Ingest API v2 (no SDK). Hashed random install ID; never personal data.
-- Signals: Nook.firstLaunch, Nook.launched, Nook.stillRunning (30 min), Nook.quit, Nook.ahaMoment (via wallpaper/decoration/game, once), Game.started/Game.ended, Wallpaper.applied/uploaded, Decoration.added/removed, Setting.* (season, snowAmount, fog, visitors, rainAmount, mist, lightning, rainVisitors, rainbow, sunshine, bubbles, waves, beachVisitors, sunset), NewYear.fireworks, Menu.help/feedback, PhotoBooth.opened, PhotoBooth.saved (kind photo/gif, layout, filter, backdrop), PhotoBooth.uploaded, Album.opened, Album.pageAdded, Album.saved (kind album/page).
+- Signals: Nook.firstLaunch, Nook.launched, Nook.stillRunning (30 min), Nook.quit, Nook.ahaMoment (via wallpaper/decoration/game, once), Game.started/Game.ended, Wallpaper.applied/uploaded, Decoration.added/removed, Setting.* (season, snowAmount, fog, visitors, rainAmount, mist, lightning, rainVisitors, rainbow, sunshine, bubbles, waves, beachVisitors, sunset, petals, butterflies, branches, springVisitors, balloons), NewYear.fireworks, Menu.help/feedback, PhotoBooth.opened, PhotoBooth.saved (kind photo/gif, layout, filter, backdrop), PhotoBooth.uploaded, Album.opened, Album.pageAdded, Album.saved (kind album/page).
 - isTestMode is true for builds not in /Applications, or with `defaults write app.nook.Nook analyticsTestMode -bool YES` (her own Mac).
 - Dashboard "Nook Adoption": Adoption funnel (firstLaunch → ahaMoment → Game.started) and Daily users.
 

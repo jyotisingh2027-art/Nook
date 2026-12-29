@@ -104,8 +104,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         // First the things that work all year: games, photos, wallpaper and decorations.
-        // Each season's own things are gathered in `winter`, `summer` and `monsoon`, and listed under their headings below.
-        let winter = NSMenu(), summer = NSMenu(), monsoon = NSMenu()
+        // Each season's own things are gathered in `winter`, `spring`, `summer` and `monsoon`, and listed under their headings below.
+        let winter = NSMenu(), spring = NSMenu(), summer = NSMenu(), monsoon = NSMenu()
         func icon(_ symbol: String) -> NSImage? { NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
 
         // Play Game
@@ -296,6 +296,15 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         monsoon.addItem(option("Rainy Visitors (frogs, ducks, paper boats, peacock)", "tortoise.fill", #selector(toggleRainVisitors), on: settings.rainVisitorsOn))
         monsoon.addItem(option("Rainbow", "rainbow", #selector(toggleRainbow), on: settings.rainbowOn))
 
+        // Spring
+        spring.addItem(levels("Cherry Blossom", "leaf.fill", FogAmount.allCases.map { ($0.title, $0.rawValue, $0 == settings.petals) }, #selector(pickPetals(_:))))
+        spring.addItem(levels("Butterflies", "sparkles", FogAmount.allCases.map { ($0.title, $0.rawValue, $0 == settings.butterflies) }, #selector(pickButterflies(_:))))
+        spring.addItem(option("Shake Petals Off Windows", "wind", #selector(clearSnow), enabled: !settings.isPaused))
+        if !DockInfo.canMeasureExactly { spring.addItem(option("Fit Dock Flowers Exactly…", "dock.rectangle", #selector(fitDockSnow))) }
+        spring.addItem(option("Blossom Branches", "tree.fill", #selector(toggleBranches), on: settings.branchesOn))
+        spring.addItem(option("Spring Visitors (chicks, lamb, hedgehog, snail)", "bird.fill", #selector(toggleSpringVisitors), on: settings.springVisitorsOn))
+        spring.addItem(option("Hot-Air Balloons", "balloon.fill", #selector(toggleBalloons), on: settings.balloonsOn))
+
         // Summer
         summer.addItem(levels("Sunshine", "sun.max.fill", FogAmount.allCases.map { ($0.title, $0.rawValue, $0 == settings.sunshine) }, #selector(pickSunshine(_:))))
         summer.addItem(levels("Bubbles", "bubbles.and.sparkles.fill", FogAmount.allCases.map { ($0.title, $0.rawValue, $0 == settings.bubbles) }, #selector(pickBubbles(_:))))
@@ -364,7 +373,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
         // Pausing stops whichever weather is on.
         var pauses: [SeasonChoice: NSMenuItem] = [:]
-        for (season, list) in [(SeasonChoice.winter, winter), (.summer, summer), (.monsoon, monsoon)] {
+        let lists: [SeasonChoice: NSMenu] = [.winter: winter, .spring: spring, .summer: summer, .monsoon: monsoon]
+        for (season, list) in lists {
             let pause = option("", "", #selector(togglePause))
             pauses[season] = pause
             list.addItem(pause)
@@ -379,7 +389,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         for season in ordered {
             let item = NSMenuItem(title: season.isAvailable ? season.title : "\(season.title) (coming soon)", action: nil, keyEquivalent: "")
             item.image = NSImage(systemSymbolName: season.symbol, accessibilityDescription: nil)
-            guard let pause = pauses[season] else {
+            guard let pause = pauses[season], let list = lists[season] else {
                 if menu.items.last?.isEnabled == true, menu.items.last?.isSeparatorItem == false { menu.addItem(.separator()) }
                 item.isEnabled = false
                 menu.addItem(item)
@@ -392,7 +402,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             row.onClick = { [weak self] in self?.clickSeason(season) }
             item.view = row
             menu.addItem(item)
-            let list = season == .monsoon ? monsoon : season == .summer ? summer : winter
             let drawer = list.items
             for option in drawer {
                 list.removeItem(option)
@@ -526,6 +535,33 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func toggleRainbow() {
         Settings.shared.rainbowOn.toggle()
         Analytics.shared.send("Setting.rainbow", ["on": Settings.shared.rainbowOn ? "true" : "false"])
+    }
+
+    @objc private func pickPetals(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
+        Settings.shared.petals = amount
+        Analytics.shared.send("Setting.petals", ["level": amount.rawValue])
+    }
+
+    @objc private func pickButterflies(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let amount = FogAmount(rawValue: raw) else { return }
+        Settings.shared.butterflies = amount
+        Analytics.shared.send("Setting.butterflies", ["level": amount.rawValue])
+    }
+
+    @objc private func toggleBranches() {
+        Settings.shared.branchesOn.toggle()
+        Analytics.shared.send("Setting.branches", ["on": Settings.shared.branchesOn ? "true" : "false"])
+    }
+
+    @objc private func toggleSpringVisitors() {
+        Settings.shared.springVisitorsOn.toggle()
+        Analytics.shared.send("Setting.springVisitors", ["on": Settings.shared.springVisitorsOn ? "true" : "false"])
+    }
+
+    @objc private func toggleBalloons() {
+        Settings.shared.balloonsOn.toggle()
+        Analytics.shared.send("Setting.balloons", ["on": Settings.shared.balloonsOn ? "true" : "false"])
     }
 
     @objc private func pickSunshine(_ sender: NSMenuItem) {

@@ -211,6 +211,10 @@ final class OverlayController: WindowTrackerObserver {
             o.scene.bubbleLevel = Settings.shared.bubbles.level
             o.scene.wavesOn = Settings.shared.wavesOn
             o.scene.sunsetOn = Settings.shared.sunsetOn
+            o.scene.petalLevel = Settings.shared.petals.level
+            o.scene.butterflyLevel = Settings.shared.butterflies.level
+            o.scene.branchesOn = Settings.shared.branchesOn
+            o.scene.balloonsOn = Settings.shared.balloonsOn
             o.scene.giftLayer.isActive = giftsOn
             o.scene.snowballLayer.isActive = snowballsOn
             o.scene.giftLayer.isFrozen = Settings.shared.gamePaused
@@ -373,7 +377,7 @@ final class OverlayController: WindowTrackerObserver {
         let snowOff = Settings.shared.isPaused
         let awake = !screensAsleep && sessionActive
         let active = !snowOff && awake
-        // With the weather paused, Nook stays on screen only for your decorations and the rainbow or sunset.
+        // With the weather paused, Nook stays on screen only for your decorations and the rainbow, sunset or balloons.
         let skyOn = Settings.shared.skyStaysOn
         let showWindows = !snowOff || skyOn || hasVisibleDecorations
         var anyRunning = false
