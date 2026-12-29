@@ -761,7 +761,7 @@ private final class SeasonRowView: NSView {
             NSColor.controlAccentColor.setFill()
             NSBezierPath(roundedRect: bounds.insetBy(dx: 5, dy: 0), xRadius: 4, yRadius: 4).fill()
         }
-        let ink: NSColor = lit ? .white : .textColor
+        let ink: NSColor = lit ? .white : .labelColor
         func symbol(_ name: String, _ size: CGFloat, _ weight: NSFont.Weight, at x: CGFloat) {
             let style = NSImage.SymbolConfiguration(pointSize: size, weight: weight).applying(.init(paletteColors: [ink]))
             guard let i = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(style) else { return }
@@ -770,13 +770,7 @@ private final class SeasonRowView: NSView {
         if isOn { symbol("checkmark", 10, .bold, at: 14) }
         symbol(self.symbol, 13, .regular, at: 35.5)
         symbol(isOpen ? "chevron.down" : "chevron.right", 10, .bold, at: bounds.maxX - 19)
-        let text = NSAttributedString(string: title, attributes: [.font: NSFont.menuFont(ofSize: 0).withWeight(.semibold), .foregroundColor: ink])
+        let text = NSAttributedString(string: title, attributes: [.font: NSFont.menuFont(ofSize: 0), .foregroundColor: ink])
         text.draw(at: NSPoint(x: 53, y: bounds.midY - text.size().height / 2))
-    }
-}
-
-private extension NSFont {
-    func withWeight(_ weight: NSFont.Weight) -> NSFont {
-        NSFont.systemFont(ofSize: pointSize, weight: weight)
     }
 }
