@@ -6,19 +6,28 @@ final class MonsoonVisitors: LedgeVisitors {
     private enum Who: Int { case frog, ducks, child, boat, peacock }
     var splash: (CGPoint, CGFloat) -> Void = { _, _ in }
 
+    /// How deep the water is at a place.
+    var water: (LedgeScene.Ledge, CGFloat) -> CGFloat = { _, _ in 0 }
+    /// Boats and ducks float, frogs keep their heads up, and the others wade.
+    override func footing(_ v: Visitor, on l: LedgeScene.Ledge) -> CGFloat {
+        let deep = water(l, v.x(on: l))
+        switch Who(rawValue: v.kind)! {
+        case .boat: return max(0, deep - 6)
+        case .ducks: return max(0, deep - (v.young ? 5 : 11))
+        case .frog: return deep * 0.65
+        case .child, .peacock: return 0
+        }
+    }
+
     init() {
         super.init([Kind(size: MonsoonArt.frogSize, minWidth: 160, headroom: 60), Kind(size: MonsoonArt.duckSize, minWidth: 260, headroom: 75),
                     Kind(size: MonsoonArt.childSize, minWidth: 260, headroom: 135), Kind(size: MonsoonArt.boatSize, minWidth: 260, headroom: 60),
-                    Kind(size: MonsoonArt.peacockSize, minWidth: 420, headroom: 160)], isOn: { Settings.shared.rainVisitorsOn })
+                    Kind(size: MonsoonArt.peacockSize, minWidth: 420, headroom: 160)], person: Who.child.rawValue, isOn: { Settings.shared.rainVisitorsOn })
     }
 
     override func prepare(_ v: Visitor, on l: LedgeScene.Ledge) {
         v.look = Int.random(in: 0..<MonsoonArt.raincoats.count)
-        // The child heads for the biggest puddle.
-        if v.kind == Who.child.rawValue, let p = l.patches.max(by: { $0.level < $1.level }), !p.node.isHidden {
-            let x = p.node.position.x
-            v.stopAt = min(l.width * 0.85, max(l.width * 0.15, v.dir > 0 ? x - l.minX : l.maxX - x))
-        }
+        if v.kind == Who.child.rawValue, let x = middlePatch(v, on: l) { v.stopAt = x }
     }
 
     override func followers(of v: Visitor) -> [Visitor] {
@@ -47,7 +56,7 @@ final class MonsoonVisitors: LedgeVisitors {
     }
 
     override func act(_ v: Visitor, _ dt: CGFloat, _ l: LedgeScene.Ledge) -> (lift: CGFloat, lean: CGFloat) {
-        func spot() -> CGPoint { CGPoint(x: v.x(on: l), y: l.y) }
+        func spot() -> CGPoint { CGPoint(x: v.x(on: l), y: l.y + water(l, v.x(on: l))) }
         switch Who(rawValue: v.kind)! {
         case .frog:
             guard v.hop > 0 else { v.rest -= dt; if v.rest <= 0 { v.hop = 0.42 }; return (0, 0) }
@@ -58,15 +67,15 @@ final class MonsoonVisitors: LedgeVisitors {
             v.u += 34 * dt
             return (abs(sin(v.anim * (v.young ? 15 : 10))) * 1.2, 0)
         case .child:
-            if v.rest > 0 {                              // splash! three jumps in the puddle
+            if v.rest > 0 {                              // splash! five jumps in the water
                 v.rest -= dt; v.hop -= dt
                 var lift: CGFloat = 0
                 if v.hop > 0 { lift = sin(v.hop / 0.45 * .pi) * 20 } else if v.hop + dt > 0 { splash(spot(), 1) }
-                if v.hop < -0.3, v.count < 3 { v.count += 1; v.hop = 0.45 }
+                if v.hop < -0.3, v.count < 5 { v.count += 1; v.hop = 0.45 }
                 return (lift, 0)
             }
             v.u += 42 * dt
-            if !v.didStop, v.u >= v.stopAt { v.didStop = true; v.rest = 2.9; v.hop = -0.1 }
+            if !v.didStop, v.u >= v.stopAt { v.didStop = true; v.rest = 4.4; v.hop = -0.1 }
             return (0, 0)
         case .boat:
             v.u += (30 + 8 * sin(v.anim * 0.9)) * dt

@@ -8,10 +8,22 @@ final class SummerVisitors: LedgeVisitors {
     init() {
         super.init([Kind(size: SummerArt.crabSize, minWidth: 170, headroom: 62), Kind(size: SummerArt.turtleSize, minWidth: 280, headroom: 60),
                     Kind(size: SummerArt.flamingoSize, minWidth: 260, headroom: 138), Kind(size: SummerArt.childSize, minWidth: 260, headroom: 120),
-                    Kind(size: SummerArt.ballSize, minWidth: 240, headroom: 100)], isOn: { Settings.shared.beachVisitorsOn })
+                    Kind(size: SummerArt.ballSize, minWidth: 240, headroom: 100)], person: Who.child.rawValue, isOn: { Settings.shared.beachVisitorsOn })
     }
 
-    override func prepare(_ v: Visitor, on l: LedgeScene.Ledge) { v.look = Int.random(in: 0..<SummerArt.beachwear.count) }
+    override func prepare(_ v: Visitor, on l: LedgeScene.Ledge) {
+        v.look = Int.random(in: 0..<SummerArt.beachwear.count)
+        if v.kind == Who.child.rawValue { v.stopAt = l.width * .random(in: 0.42...0.58) }
+    }
+
+    /// Everyone walks over the dunes.
+    override func footing(_ v: Visitor, on l: LedgeScene.Ledge) -> CGFloat {
+        let x = v.x(on: l)
+        return l.patches.filter { !$0.node.isHidden }.map { p in
+            let k = (x - p.node.position.x) / (p.node.size.width / 2)
+            return max(0, 1 - k * k) * p.node.size.height * 0.5
+        }.max() ?? 0
+    }
 
     override func followers(of v: Visitor) -> [Visitor] {
         guard v.kind == Who.turtle.rawValue else { return [] }

@@ -11,7 +11,7 @@ struct AutumnSeason: Season {
 /// among them, gusts of wind that whirl them about, maple branches in the top corners, mist, visitors, and a
 /// harvest moon with geese whenever you like. Everything but the mist stays behind your open windows.
 final class AutumnScene: LedgeScene {
-    private struct Falling { let node: SKSpriteNode; var pos: CGPoint; let size, speed, phase, spin: CGFloat }
+    private struct Falling { let node: SKSpriteNode; var pos: CGPoint; let size, speed, phase, spin: CGFloat; var push = CGVector.zero }
     private struct Streak { let node: SKSpriteNode; let y, lag, k: CGFloat }
     private struct Star { let node: SKSpriteNode; let at: CGPoint; let phase: CGFloat }
 
@@ -22,7 +22,9 @@ final class AutumnScene: LedgeScene {
     private var moonShown: CGFloat = 0, nightClock: CGFloat = 0, flock: (x: CGFloat, y: CGFloat) = (-60, 0.7), nextFlock: CGFloat = 2.5
     private var nextGust = Double.random(in: 7...12), gust: (t: CGFloat, dir: CGFloat)?
 
-    override var patchTexture: SKTexture { AutumnArt.piles.randomElement()! }
+    private var heaps: [SurfaceKey: LeafHeap] = [:]
+    /// The heap is drawn by LeafHeap; patches only mark where pumpkins grow and where visitors like to stop.
+    override var patchTexture: SKTexture { LedgeScene.clear }
     override var bitTexture: SKTexture { AutumnArt.leaves.randomElement()! }
     override var bitGravity: CGFloat { 300 }
     override var patchSpacing: CGFloat { 170 }
@@ -41,6 +43,7 @@ final class AutumnScene: LedgeScene {
         weatherNodes = [boughs.layer, wind, mist.layer, air, settled, visitors.layer]
         weatherNodes.forEach(addChild)
         visitors.ledges = { [unowned self] in self.ledges }
+        visitors.depth = { [unowned self] l, x in self.depth(l, x) }
         visitors.scatter = { [unowned self] p, strength in self.scatter(at: p, strength: strength) }
     }
     required init?(coder aDecoder: NSCoder) { fatalError("not used") }
@@ -51,8 +54,57 @@ final class AutumnScene: LedgeScene {
         boughs.step(dt, on: branchesOn, in: self, clock: CGFloat(clock), sway: 1 + abs(blow) / 90)
         mist.level = fogLevel
         mist.step(dt: dt, size: size, wind: 14 + blow * 0.5, clock: clock)
-        for l in order { for p in l.patches { p.level = min(1, p.level + dt * 0.007) } }         // leaves gather on their own
+        stepHeaps(dt, blow)
         visitors.step(dt: dt, visibleTop: visibleTop)
+    }
+
+    // MARK: - Heaps
+
+    private func depth(_ l: Ledge, _ x: CGFloat) -> CGFloat { heaps[l.key]?.depth(at: x - l.minX) ?? 0 }
+
+    private func stepHeaps(_ dt: CGFloat, _ blow: CGFloat) {
+        for (key, h) in heaps where ledges[key] == nil { h.node.removeFromParent(); heaps[key] = nil }
+        for l in order where l.width > 40 {
+            let deepest: CGFloat = l.isWindow ? max(8, min(30, visibleTop - l.y - 6)) : 58
+            if let h = heaps[l.key], abs(h.width - l.width) > 1 { h.node.removeFromParent(); heaps[l.key] = nil }
+            if heaps[l.key] == nil {
+                let h = LeafHeap(width: l.width, maxHeight: deepest, fill: 0.55, leaves: l.isWindow ? min(200, Int(l.width / 5)) : min(460, Int(l.width / 2.6)))
+                h.node.zPosition = 4.5; settled.addChild(h.node); heaps[l.key] = h
+            }
+            guard let h = heaps[l.key] else { continue }
+            h.maxHeight = deepest
+            h.node.position = CGPoint(x: l.minX, y: l.y - 1)
+            if leafLevel > 0 { h.grow(dt * deepest * 0.006 * (0.5 + CGFloat(leafLevel))) }         // leaves gather on their own
+            if abs(blow) > 20 { h.blow(blow, dt) }
+            sweep(h, l, dt)
+            h.step(dt, blocked: l.blocked.map { ($0.lowerBound - l.minX)...($0.upperBound - l.minX) })
+            for p in l.patches { p.level = h.fullness(at: p.node.position.x - l.minX) }
+        }
+    }
+
+    /// Moving the pointer through a heap sweeps the leaves along with it.
+    private func sweep(_ h: LeafHeap, _ l: Ledge, _ dt: CGFloat) {
+        let v = pointerVelocity, speed = hypot(v.dx, v.dy)
+        guard speed > 25, let at = pointer else { return }
+        let p = CGPoint(x: at.x - l.minX, y: at.y - l.y), deep = h.depth(at: p.x)
+        guard p.x > -40, p.x < h.width + 40, p.y > -14, p.y < deep + 38, !h.isCovered(p.x) else { return }
+        h.sweep(p, v, dt)
+        // A quick swipe throws some up into the air.
+        guard deep > 6, Double.random(in: 0...1) < Double(speed / 1000 * 26 * dt) else { return }
+        for _ in 0..<2 {
+            fling(from: CGPoint(x: at.x + .random(in: -24...24), y: l.y + deep * 0.8), CGVector(dx: v.dx * .random(in: 0.2...0.45), dy: .random(in: 90...200) + max(0, v.dy) * 0.25), size: .random(in: 14...21))
+            h.take(at: p.x, 0.8)
+        }
+    }
+
+    override func shedding(_ l: Ledge, velocity v: CGVector) {
+        guard let h = heaps[l.key] else { return }
+        for _ in 0..<min(70, Int(l.width / 9)) {
+            let x = CGFloat.random(in: 0...l.width)
+            guard h.depth(at: x) > 3, !h.isCovered(x) else { continue }
+            fling(from: CGPoint(x: l.minX + x, y: l.y + h.depth(at: x) * .random(in: 0.3...1)), CGVector(dx: max(-900, min(900, v.dx * 0.6)) + .random(in: -80...80), dy: max(-500, min(700, v.dy * 0.6)) + .random(in: 40...190)), size: .random(in: 13...20))
+        }
+        h.keep(0.12)
     }
 
     // MARK: - Leaves
@@ -70,13 +122,21 @@ final class AutumnScene: LedgeScene {
             var p = falling[i]
             let y0 = p.pos.y, swing = sin(t * 1.2 + p.phase)                       // rocks from side to side like a real leaf
             p.pos.y -= (p.speed * (0.6 + 0.55 * abs(swing)) - abs(blow) * 0.12 * (1 + swing)) * dt
+            // Leaves in the air are swept along by the pointer too, then drift on.
+            if let m = pointer {
+                let near = 1 - hypot(p.pos.x - m.x, p.pos.y - m.y) / 110
+                if near > 0 { p.push.dx += pointerVelocity.dx * near * 6 * dt; p.push.dy += pointerVelocity.dy * near * 6 * dt }
+            }
+            let ease = exp(-1.5 * dt)
+            p.push = CGVector(dx: max(-520, min(520, p.push.dx * ease)), dy: max(-420, min(420, p.push.dy * ease)))
+            p.pos.x += p.push.dx * dt; p.pos.y += p.push.dy * dt
             p.pos.x += (breeze + cos(t * 1.2 + p.phase) * 52 + blow * (0.8 + p.size / 60)) * dt
             let l = landing(x: p.pos.x, from: y0, to: p.pos.y)
             if let l { settle(on: l, x: p.pos.x, size: p.size) }
             if l != nil || p.pos.y < -25 { p.pos = CGPoint(x: .random(in: -40...(size.width + 40)), y: size.height + .random(in: 5...80)) }
             if p.pos.x > size.width + 45 { p.pos.x = -40 } else if p.pos.x < -45 { p.pos.x = size.width + 40 }
             p.node.position = p.pos
-            p.node.zRotation = p.phase + t * p.spin + swing * 0.7
+            p.node.zRotation = p.phase + t * p.spin + swing * 0.7 - p.push.dx * 0.004
             p.node.yScale = 0.4 + 0.6 * abs(cos(t * 1.4 + p.phase * 2))
             let hide = insideWindow(p.pos)
             if p.node.isHidden != hide { p.node.isHidden = hide }
@@ -86,29 +146,30 @@ final class AutumnScene: LedgeScene {
 
     /// A leaf lies where it lands for a while; on a pile it makes the pile a little bigger.
     private func settle(on l: Ledge, x: CGFloat, size s: CGFloat) {
-        if let p = l.patch(at: x) { p.level = min(1, p.level + 0.012) }
+        heaps[l.key]?.add(at: x - l.minX, 1.4)
+        let top = depth(l, x)
         guard effects < 80 else { return }
         let n = SKSpriteNode(texture: bitTexture)
-        n.size = CGSize(width: s, height: s * 0.55); n.position = CGPoint(x: x, y: l.y + s * 0.22); n.zPosition = 6; n.zRotation = .random(in: -0.35...0.35)
-        play(n, in: settled, [(0, 1), (6, 1), (8, 0)])
+        n.size = CGSize(width: s, height: s * 0.55); n.position = CGPoint(x: x, y: l.y + max(s * 0.22, top * 0.95)); n.zPosition = 6; n.zRotation = .random(in: -0.35...0.35)
+        play(n, in: settled, [(0, 0), (0.25, 1), (6, 1), (8, 0)])
     }
 
     private func scatter(at p: CGPoint, strength: CGFloat) {
         for _ in 0..<Int(4 + 13 * strength) {
-            fling(from: CGPoint(x: p.x + .random(in: -20...20), y: p.y + 6), CGVector(dx: .random(in: -130...130) * strength, dy: .random(in: 90...230) * (0.5 + strength / 2)), size: .random(in: 11...18))
+            fling(from: CGPoint(x: p.x + .random(in: -20...20), y: p.y + 14), CGVector(dx: .random(in: -130...130) * strength, dy: .random(in: 90...230) * (0.5 + strength / 2)), size: .random(in: 11...18))
         }
     }
 
     override func decorate(_ p: Patch, on l: Ledge) {
         let index = l.patches.firstIndex { $0 === p } ?? 0
-        guard index % 2 == 0, !l.isWindow || visibleTop - l.y > 60 else { p.node.children.first?.alpha = 0; return }
+        guard index % 3 != 2, !l.isWindow || visibleTop - l.y > 60 else { p.node.children.first?.alpha = 0; return }
         if p.node.children.isEmpty {
-            let f = AutumnArt.finds[(index / 2 + Int(l.patches.first?.fullWidth ?? 0)) % AutumnArt.finds.count], n = SKSpriteNode(texture: f.texture)
+            let f = AutumnArt.finds[(index + Int(l.patches.first?.fullWidth ?? 0)) % AutumnArt.finds.count], n = SKSpriteNode(texture: f.texture)
             n.size = f.size; n.anchorPoint = CGPoint(x: 0.5, y: 0); n.zPosition = -0.5; n.alpha = 0
             p.node.addChild(n)
         }
         guard let n = p.node.children.first else { return }
-        n.position = CGPoint(x: (p.place - 0.5) * 24, y: p.node.size.height * 0.42)
+        n.position = CGPoint(x: (p.place - 0.5) * 24, y: depth(l, p.node.position.x) * 0.55)
         n.alpha = max(0, min(1, (p.level - 0.3) * 6))
     }
 
@@ -142,8 +203,8 @@ final class AutumnScene: LedgeScene {
             keepBehindWindows(s.node)
         }
         for l in order { for p in l.patches where p.level > 0.15 && !p.node.isHidden && Double.random(in: 0...1) < Double(dt * force * 3.4) {
-            p.level -= 0.012
-            fling(from: CGPoint(x: p.node.position.x + .random(in: -0.4...0.4) * p.node.size.width, y: l.y + 8), CGVector(dx: g.dir * .random(in: 90...260), dy: .random(in: 60...210)), size: .random(in: 11...18))
+            heaps[l.key]?.take(at: p.node.position.x - l.minX, 1)
+            fling(from: CGPoint(x: p.node.position.x + .random(in: -0.4...0.4) * p.node.size.width, y: l.y + 4 + depth(l, p.node.position.x)), CGVector(dx: g.dir * .random(in: 90...260), dy: .random(in: 60...210)), size: .random(in: 11...18))
         } }
         if g.t >= long { streaks.forEach { $0.node.removeFromParent() }; streaks = []; gust = nil } else { gust = g }
         return blow

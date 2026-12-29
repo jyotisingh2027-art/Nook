@@ -38,6 +38,13 @@ class LedgeScene: SeasonScene {
     private var playing: [Effect] = []
     private var lastTime: TimeInterval = 0
     private(set) var clock = 0.0
+    /// Where the pointer is on this screen and how fast it's moving (reading it needs no permission).
+    private(set) var pointer: CGPoint?
+    private(set) var pointerVelocity = CGVector.zero
+    /// For previews: pretends the pointer is here.
+    var pretendPointer: CGPoint?
+    /// A see-through picture, for seasons that draw what has built up themselves.
+    static let clear = VisitorArt.texture(2, 2) { _ in }
     /// Patches, flying bits and small effects live here.
     let settled = SKNode()
     /// Hidden while the weather is paused.
@@ -59,6 +66,8 @@ class LedgeScene: SeasonScene {
     func shaken(_ key: SurfaceKey, velocity: CGVector) {}
     func windowsMoved() {}
     func decorate(_ p: Patch, on l: Ledge) {}
+    /// Everything on this ledge is being flung off.
+    func shedding(_ l: Ledge, velocity: CGVector) {}
 
     func insideWindow(_ p: CGPoint) -> Bool { windowRects.contains { $0.contains(p) } }
 
@@ -70,10 +79,22 @@ class LedgeScene: SeasonScene {
         alwaysStep(dt)
         guard weatherVisible else { return }
         clock += Double(dt)
+        trackPointer(dt)
         weatherStep(dt)
         updatePatches()
         updateBits(dt)
         updateEffects(dt)
+    }
+
+    private func trackPointer(_ dt: CGFloat) {
+        var at = pretendPointer
+        if at == nil, view?.window != nil { let m = NSEvent.mouseLocation; at = CGPoint(x: m.x - screenFrame.minX, y: m.y - screenFrame.minY) }
+        guard let p = at, p.x >= 0, p.y >= 0, p.x <= size.width, p.y <= size.height else { pointer = nil; pointerVelocity = .zero; return }
+        if let old = pointer {
+            let v = CGVector(dx: max(-1600, min(1600, (p.x - old.x) / dt)), dy: max(-1600, min(1600, (p.y - old.y) / dt)))
+            pointerVelocity = CGVector(dx: pointerVelocity.dx * 0.4 + v.dx * 0.6, dy: pointerVelocity.dy * 0.4 + v.dy * 0.6)
+        }
+        pointer = p
     }
 
     func landing(x: CGFloat, from y0: CGFloat, to y1: CGFloat) -> Ledge? {
@@ -125,6 +146,7 @@ class LedgeScene: SeasonScene {
     }
 
     private func shed(_ l: Ledge, velocity v: CGVector) {
+        shedding(l, velocity: v)
         for p in l.patches where p.level > 0.03 && !p.node.isHidden {
             for _ in 0..<Int(4 + p.level * 14) {
                 let at = CGPoint(x: p.node.position.x + .random(in: -0.5...0.5) * p.node.size.width, y: l.y + 3)
@@ -230,9 +252,9 @@ class LedgeScene: SeasonScene {
     }
 
     private func makeLedge(_ key: SurfaceKey, width: CGFloat) -> Ledge {
-        let l = Ledge(key), n = max(1, min(8, Int(width / patchSpacing)))
+        let l = Ledge(key), n = max(1, min(14, Int(width / patchSpacing)))
         for i in 0..<n {
-            let p = Patch(texture: patchTexture, place: (CGFloat(i) + .random(in: 0.25...0.75)) / CGFloat(n), width: .random(in: patchWidth), level: .random(in: 0.15...0.4))
+            let p = Patch(texture: patchTexture, place: (CGFloat(i) + .random(in: 0.25...0.75)) / CGFloat(n), width: .random(in: patchWidth), level: .random(in: 0.35...0.6))
             p.node.anchorPoint = CGPoint(x: 0.5, y: 0); p.node.zPosition = 4
             settled.addChild(p.node); l.patches.append(p)
         }
@@ -272,7 +294,7 @@ class LedgeVisitors {
     final class Visitor {
         let kind: Int, key: SurfaceKey, dir: CGFloat, node = SKSpriteNode()
         var u: CGFloat = 0                               // how far along it has come
-        var delay: CGFloat = 0, anim: CGFloat = 0, rest: CGFloat = 0, hop: CGFloat = 0, stopAt: CGFloat = 0
+        var delay: CGFloat = 0, anim: CGFloat = 0, rest: CGFloat = 0, hop: CGFloat = 0, stopAt: CGFloat = 0, ground: CGFloat = 0
         var young = false, didStop = false, leaving = false
         var look = 0, count = 0
         var falling: CGVector?
@@ -282,6 +304,9 @@ class LedgeVisitors {
     let layer = SKNode()
     let kinds: [Kind]
     private let isOn: () -> Bool
+    /// The season's person: always the first to come, and back every other visit, stopping near the middle of the Dock.
+    private let person: Int
+    private var sincePerson = 99
     var ledges: () -> [SurfaceKey: LedgeScene.Ledge] = { [:] }
     private var visitors: [Visitor] = []
     private var clock = 0.0, nextAt = Double.random(in: 3...6), lastKind = -1, turn = -1
@@ -290,7 +315,7 @@ class LedgeVisitors {
     private let demo = ProcessInfo.processInfo.environment["NOOK_VISITOR_DEMO"] != nil
     private let scale: CGFloat = 1.35
 
-    init(_ kinds: [Kind], isOn: @escaping () -> Bool) { self.kinds = kinds; self.isOn = isOn }
+    init(_ kinds: [Kind], person: Int, isOn: @escaping () -> Bool) { self.kinds = kinds; self.person = person; self.isOn = isOn }
 
     // What each season supplies.
     func prepare(_ v: Visitor, on l: LedgeScene.Ledge) {}
@@ -298,6 +323,15 @@ class LedgeVisitors {
     func texture(_ v: Visitor) -> SKTexture { fatalError("supplied by the season") }
     /// Moves a visitor along; returns how high off the ledge it is and how far it leans.
     func act(_ v: Visitor, _ dt: CGFloat, _ l: LedgeScene.Ledge) -> (lift: CGFloat, lean: CGFloat) { (0, 0) }
+    /// How high somebody stands on what has built up there (deep leaves, water that floats them).
+    func footing(_ v: Visitor, on l: LedgeScene.Ledge) -> CGFloat { 0 }
+    /// For the person: the patch nearest the middle of the ledge, as a distance along it.
+    func middlePatch(_ v: Visitor, on l: LedgeScene.Ledge) -> CGFloat? {
+        let mid = (l.minX + l.maxX) / 2
+        guard let p = l.patches.filter({ !$0.node.isHidden }).min(by: { abs($0.node.position.x - mid) < abs($1.node.position.x - mid) }) else { return nil }
+        let x = max(l.minX + l.width * 0.35, min(l.minX + l.width * 0.65, p.node.position.x))
+        return v.dir > 0 ? x - l.minX : l.maxX - x
+    }
 
     func step(dt: CGFloat, visibleTop: CGFloat) {
         clock += Double(dt)
@@ -324,19 +358,20 @@ class LedgeVisitors {
     private func spawn(_ all: [SurfaceKey: LedgeScene.Ledge], _ visibleTop: CGFloat) -> Bool {
         turn += 1
         let list = demo ? kinds.indices.map { ($0 + turn) % kinds.count } : Array(kinds.indices).shuffled()
-        for k in list where k != lastKind {
+        let due = sincePerson >= 2
+        for k in (due ? [person] + list : list) where k != lastKind && (due || k != person || demo) {
             let need = kinds[k]
             let fits = all.values.filter { l in
                 guard l.width >= need.minWidth, !visitors.contains(where: { $0.key == l.key }) else { return false }
                 return !l.isWindow || (l.blocked.isEmpty && l.y + need.headroom < visibleTop)
             }
-            guard let l = fits.first(where: { $0.key == .dock && Bool.random() }) ?? fits.randomElement() else { continue }
+            guard let l = fits.first(where: { !$0.isWindow && (k == person || Bool.random()) }) ?? fits.randomElement() else { continue }
             let v = Visitor(k, l.key, Bool.random() ? 1 : -1)
             v.stopAt = l.width * .random(in: 0.35...0.65)
             prepare(v, on: l)
             show(v)
             followers(of: v).forEach { $0.young = true; show($0) }
-            lastKind = k
+            lastKind = k; sincePerson = k == person ? 1 : sincePerson + 1
             return true
         }
         return false
@@ -366,7 +401,8 @@ class LedgeVisitors {
         let pose = act(v, dt, l)
         v.node.zRotation = pose.lean
         v.node.texture = texture(v)
-        v.node.position = CGPoint(x: v.x(on: l), y: l.y + pose.lift - 1)
+        v.ground += (footing(v, on: l) - v.ground) * (v.ground == 0 ? 1 : min(1, dt * 7))
+        v.node.position = CGPoint(x: v.x(on: l), y: l.y + v.ground + pose.lift - 1)
         let left = l.width - v.u
         v.node.alpha = v.leaving ? v.node.alpha - dt * 1.5 : min(1, v.u / 24 + v.anim / 1.2, max(0, left / 28))
         return left > 2 && !(v.leaving && v.node.alpha <= 0.01)

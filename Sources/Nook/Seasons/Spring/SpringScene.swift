@@ -30,9 +30,9 @@ final class SpringScene: LedgeScene {
 
     override var patchTexture: SKTexture { SpringArt.grass }
     override var bitTexture: SKTexture { SpringArt.petals[0] }
-    override var patchSpacing: CGFloat { 150 }
-    override var patchWidth: ClosedRange<CGFloat> { 90...170 }
-    override var patchHeight: (low: CGFloat, high: CGFloat) { (6, 17) }
+    override var patchSpacing: CGFloat { 88 }
+    override var patchWidth: ClosedRange<CGFloat> { 120...190 }
+    override var patchHeight: (low: CGFloat, high: CGFloat) { (10, 25) }
     override func shaken(_ key: SurfaceKey, velocity: CGVector) { visitors.shaken(key, velocity: velocity) }
     override func bitLanded(_ l: Ledge, x: CGFloat) { settle(on: l, x: x, size: 9) }
 

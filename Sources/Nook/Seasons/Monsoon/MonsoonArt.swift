@@ -44,18 +44,6 @@ enum MonsoonArt: ArtKit {
         c.strokeEllipse(in: CGRect(x: 2, y: 1.5, width: 36, height: 7))
     }
 
-    /// A shallow puddle seen from the side: rounded top, flat bottom, sky reflected in it.
-    static let puddle = VisitorArt.texture(120, 14) { c in
-        let path = CGMutablePath()
-        path.move(to: p(0, 0)); path.addCurve(to: p(28, 11), control1: p(6, 5), control2: p(14, 11))
-        path.addLine(to: p(92, 11)); path.addCurve(to: p(120, 0), control1: p(106, 11), control2: p(114, 5)); path.closeSubpath()
-        c.saveGState(); c.addPath(path); c.clip()
-        c.drawLinearGradient(gradient([rgb(0x4E86B8, 0.75), rgb(0x86B9E0, 0.8), rgb(0xCFE8FA, 0.9)], [0, 0.6, 1]), start: .zero, end: p(0, 11), options: [])
-        c.setFillColor(rgb(0xFFFFFF, 0.55))
-        for (x, y, w) in [(CGFloat(30), CGFloat(8.6), CGFloat(34)), (72, 7, 14), (22, 5.4, 10)] { c.fillEllipse(in: CGRect(x: x, y: y, width: w, height: 1.3)) }
-        c.restoreGState()
-    }
-
     /// A soft full rainbow (half circle), fading at its feet.
     static let rainbow: SKTexture = {
         let w = 1200, h = 620

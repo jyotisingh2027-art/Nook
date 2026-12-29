@@ -24,7 +24,10 @@ final class MonsoonScene: LedgeScene {
     private let rainbow = SKSpriteNode(texture: MonsoonArt.rainbow)
     private var nextTrickle = 2.0, nextLightning = Double.random(in: 3...6)
 
-    override var patchTexture: SKTexture { MonsoonArt.puddle }
+    private var pools: [SurfaceKey: Pool] = [:]
+    /// The water is drawn by Pool; patches only keep track of where the rain has gathered.
+    override var patchTexture: SKTexture { LedgeScene.clear }
+    override var patchSpacing: CGFloat { 130 }
     override var bitTexture: SKTexture { MonsoonArt.bead }
     override func bitLanded(_ l: Ledge, x: CGFloat) { hit(l, x: x, depth: 0.5) }
     override func shaken(_ key: SurfaceKey, velocity: CGVector) { visitors.shaken(key, velocity: velocity) }
@@ -41,6 +44,7 @@ final class MonsoonScene: LedgeScene {
         weatherNodes = [back, mist.layer, settled, visitors.layer, rain]
         weatherNodes.forEach(addChild)
         visitors.ledges = { [unowned self] in self.ledges }
+        visitors.water = { [unowned self] l, x in self.pools[l.key]?.depth(at: x - l.minX) ?? 0 }
         visitors.splash = { [unowned self] p, strength in self.bigSplash(at: p, strength: strength) }
     }
     required init?(coder aDecoder: NSCoder) { fatalError("not used") }
@@ -92,7 +96,8 @@ final class MonsoonScene: LedgeScene {
 
         mist.level = fogLevel
         mist.step(dt: dt, size: size, wind: wind * 60, clock: clock)
-        for l in order { for p in l.patches { p.level = max(0, p.level - dt * 0.0015) } }
+        for l in order { for p in l.patches { p.level = min(1, p.level + dt * 0.004 * CGFloat(rainAmount.speed)) } }
+        stepPools(dt)
         updateTrickles(dt)
         visitors.step(dt: dt, visibleTop: visibleTop)
         if clock >= nextLightning {
@@ -106,25 +111,35 @@ final class MonsoonScene: LedgeScene {
     }
 
     private func hit(_ l: Ledge, x: CGFloat, depth: CGFloat) {
-        if let p = l.patch(at: x) {
-            p.level = min(1, p.level + 0.02)
-            if Double.random(in: 0...1) < 0.35 { ripple(at: CGPoint(x: x, y: l.y + p.node.size.height * 0.6), width: 8 + depth * 10) }
-        } else {
-            if let p = l.patches.randomElement() { p.level = min(1, p.level + 0.002) }
-        }
+        (l.patch(at: x) ?? l.patches.randomElement()).map { $0.level = min(1, $0.level + 0.004) }
+        let water = pools[l.key]?.depth(at: x - l.minX) ?? 0
+        if water > 3, Double.random(in: 0...1) < 0.35 { ripple(at: CGPoint(x: x, y: l.y + water - 1), width: 8 + depth * 10) }
         guard effects < 90 else { return }
         let s = SKSpriteNode(texture: MonsoonArt.splash[0])
-        s.anchorPoint = CGPoint(x: 0.5, y: 0.1); s.zPosition = 6
+        s.anchorPoint = CGPoint(x: 0.5, y: 0.1); s.zPosition = 9.5
         let k = 0.55 + depth * 0.45
         s.size = CGSize(width: 24 * k, height: 14.4 * k)
-        s.position = CGPoint(x: x, y: l.y)
+        s.position = CGPoint(x: x, y: l.y + max(0, water - 2))
         play(s, in: settled, [(0, 1), (0.14, 1), (0.24, 0.5)], frames: MonsoonArt.splash)
     }
 
     private func ripple(at p: CGPoint, width: CGFloat) {
         let r = SKSpriteNode(texture: MonsoonArt.ripple)
-        r.size = CGSize(width: 4, height: 1.4); r.position = p; r.zPosition = 5
+        r.size = CGSize(width: 4, height: 1.4); r.position = p; r.zPosition = 9.4
         play(r, in: settled, [(0, 0.9), (0.55, 0)], grow: width * 1.6)
+    }
+
+    // MARK: - Standing water
+
+    private func stepPools(_ dt: CGFloat) {
+        for (key, p) in pools where ledges[key] == nil { p.node.removeFromParent(); pools[key] = nil }
+        for l in order where l.width > 40 {
+            let p = pools[l.key] ?? Pool()
+            if p.node.parent == nil { p.node.zPosition = 9; settled.addChild(p.node); pools[l.key] = p }
+            let want = l.patches.reduce(0) { $0 + $1.level } / CGFloat(max(1, l.patches.count))
+            p.level += (want - p.level) * min(1, dt * 2.5)
+            p.place(at: CGPoint(x: l.minX, y: l.y - 0.5), width: l.width, deepest: l.isWindow ? max(6, min(17, visibleTop - l.y - 4)) : 32, blocked: l.blocked.map { ($0.lowerBound - l.minX)...($0.upperBound - l.minX) })
+        }
     }
 
     // MARK: - Trickles

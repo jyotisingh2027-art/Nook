@@ -33,23 +33,24 @@ enum AutumnArt: ArtKit {
         }
     }
     /// Twelve loose leaves of every shape and shade.
-    static let leaves: [SKTexture] = (0..<12).map { i in
-        VisitorArt.texture(26, 26) { c in leaf(c, Leaf.allCases[i % 4], p(13, 13.4), 22, shades[(i + i / 4) % shades.count], 0) }
-    }
+    /// They share one picture, so the graphics chip can draw hundreds in a single step.
+    static let leaves: [SKTexture] = {
+        let sheet = VisitorArt.texture(12 * 26, 26) { c in
+            for i in 0..<12 { leaf(c, Leaf.allCases[i % 4], p(CGFloat(i) * 26 + 13, 13.4), 22, shades[(i + i / 4) % shades.count], 0) }
+        }
+        return (0..<12).map { SKTexture(rect: CGRect(x: CGFloat($0) / 12, y: 0, width: 1 / 12, height: 1), in: sheet) }
+    }()
 
     /// Repeatable "random" numbers, so a drawing looks the same every time.
     private struct Dice { var n: CGFloat; mutating func roll() -> CGFloat { n += 1; return abs(sin(n * 12.9898) * 43758.5453).truncatingRemainder(dividingBy: 1) } }
 
-    /// Heaps of fallen leaves (140 × 36).
-    static let piles: [SKTexture] = (0..<3).map { k in
-        VisitorArt.texture(140, 36) { c in
-            var d = Dice(n: CGFloat(k) * 211)
-            func height(_ x: CGFloat) -> CGFloat { pow(sin(max(0, min(1, x / 140)) * .pi), 0.8) * (22 + 3 * sin(x * 0.09 + CGFloat(k))) }
-            shape(c, rgb(0xA8552A)) { $0.move(to: .zero); for x in stride(from: CGFloat(0), through: 140, by: 5) { $0.addLine(to: p(x, height(x))) } }
-            for i in 0..<120 {
-                let x = 6 + d.roll() * 128, y = d.roll() * height(x)
-                leaf(c, Leaf.allCases[i % 4], p(x, max(3, y)), 9 + d.roll() * 6, shades[Int(d.roll() * 5.99)], d.roll() * 6.28)
-            }
+    /// A clump of packed leaves (48 × 44); overlapping clumps make up the inside of a heap.
+    static let heap = VisitorArt.texture(48, 44) { c in
+        var d = Dice(n: 77)
+        shape(c, rgb(0x9C4C26)) { $0.move(to: p(4, 0)); $0.addCurve(to: p(44, 0), control1: p(6, 50), control2: p(42, 50)) }
+        for i in 0..<70 {
+            let x = 5 + d.roll() * 38, y = d.roll() * 38 * pow(sin(x / 48 * .pi), 0.5)
+            leaf(c, Leaf.allCases[i % 4], p(x, max(4, y)), 10 + d.roll() * 5, shades[Int(d.roll() * 5.99)], d.roll() * 6.28)
         }
     }
 

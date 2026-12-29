@@ -140,7 +140,7 @@ final class WinterVisitors {
     /// Someone comes to clear the deepest snow as soon as it starts piling up. Long stretches
     /// (the Dock, the ground, wide windows) usually get the snow plough tractor; the rest get
     /// the person with the shovel.
-    private var lastClearerWasPlough = false
+    private var lastClearerWasPlough = true       // so the person with the shovel comes first
 
     private func spawnSnowClearerIfNeeded(_ piles: [SurfaceKey: SnowPile], visibleTop: CGFloat) {
         let deep = usablePiles(piles, minWidth: 170, headroom: 80, visibleTop: visibleTop)

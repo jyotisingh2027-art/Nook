@@ -106,6 +106,9 @@ Falling Leaves and Morning Mist can be Off, Low, Medium or High. Gusts of Wind, 
 **Who are the autumn visitors?**
 A squirrel with an acorn, a fox and her cub, an owl, a mouse with a leaf umbrella, and a child who loves jumping in the leaves.
 
+**Can I play with the leaves?**
+Yes. Move your pointer through the leaves on your Dock or on top of a window, and they swirl along in the direction you move. Falling leaves are swept along too.
+
 **How do I see the harvest moon?**
 Click Autumn in the menu, then Harvest Moon and Geese. It stays until you click it again, even while autumn is paused. It shows on your desktop, behind your open windows.
 

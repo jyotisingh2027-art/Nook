@@ -1,22 +1,28 @@
 import SpriteKit
 
 /// Autumn visitors: a squirrel with an acorn, a fox and her cub, an owl, a mouse under a leaf umbrella,
-/// and a child who jumps into the biggest pile of leaves.
+/// and a child who jumps in the leaves.
 final class AutumnVisitors: LedgeVisitors {
     private enum Who: Int { case squirrel, fox, owl, mouse, child }
     /// Leaves flying up where somebody lands: place and strength.
     var scatter: (CGPoint, CGFloat) -> Void = { _, _ in }
 
+    /// How deep the leaves are at a place.
+    var depth: (LedgeScene.Ledge, CGFloat) -> CGFloat = { _, _ in 0 }
+    /// Everyone walks on top of the leaves, sinking in a little.
+    override func footing(_ v: Visitor, on l: LedgeScene.Ledge) -> CGFloat { depth(l, v.x(on: l)) * 0.5 }
+
     init() {
         super.init([Kind(size: AutumnArt.squirrelSize, minWidth: 220, headroom: 84), Kind(size: AutumnArt.foxSize, minWidth: 280, headroom: 104),
                     Kind(size: AutumnArt.owlSize, minWidth: 180, headroom: 96), Kind(size: AutumnArt.mouseSize, minWidth: 200, headroom: 94),
-                    Kind(size: AutumnArt.childSize, minWidth: 260, headroom: 144)], isOn: { Settings.shared.autumnVisitorsOn })
+                    Kind(size: AutumnArt.childSize, minWidth: 260, headroom: 144)], person: Who.child.rawValue, isOn: { Settings.shared.autumnVisitorsOn })
     }
 
     override func prepare(_ v: Visitor, on l: LedgeScene.Ledge) {
         v.look = Int.random(in: 0..<AutumnArt.outfits.count)
-        // The child and the fox head for the biggest pile.
-        if v.kind == Who.child.rawValue || v.kind == Who.fox.rawValue, let p = l.patches.filter({ !$0.node.isHidden }).max(by: { $0.level < $1.level }) {
+        if v.kind == Who.child.rawValue, let x = middlePatch(v, on: l) { v.stopAt = x }
+        // The fox heads for the biggest pile.
+        if v.kind == Who.fox.rawValue, let p = l.patches.filter({ !$0.node.isHidden }).max(by: { $0.level < $1.level }) {
             let x = p.node.position.x
             v.stopAt = min(l.width * 0.85, max(l.width * 0.15, v.dir > 0 ? x - l.minX : l.maxX - x))
         }
@@ -43,7 +49,7 @@ final class AutumnVisitors: LedgeVisitors {
     }
 
     override func act(_ v: Visitor, _ dt: CGFloat, _ l: LedgeScene.Ledge) -> (lift: CGFloat, lean: CGFloat) {
-        func spot() -> CGPoint { CGPoint(x: v.x(on: l), y: l.y) }
+        func spot() -> CGPoint { CGPoint(x: v.x(on: l), y: l.y + v.ground) }
         switch Who(rawValue: v.kind)! {
         case .squirrel:                                   // dashes, stops to nibble, dashes on
             if v.rest > 0 { v.rest -= dt; return (0, 0) }
@@ -73,11 +79,11 @@ final class AutumnVisitors: LedgeVisitors {
                 v.rest -= dt; v.hop -= dt
                 var lift: CGFloat = 0
                 if v.hop > 0 { lift = sin(v.hop / 0.5 * .pi) * 28 } else if v.hop + dt > 0 { scatter(spot(), 1) }
-                if v.hop < -0.25, v.count < 3 { v.count += 1; v.hop = 0.5 }
+                if v.hop < -0.25, v.count < 5 { v.count += 1; v.hop = 0.5 }
                 return (lift, 0)
             }
             v.u += 42 * dt
-            if !v.didStop, v.u >= v.stopAt { v.didStop = true; v.rest = 2.8; v.hop = -0.1 }
+            if !v.didStop, v.u >= v.stopAt { v.didStop = true; v.rest = 4.4; v.hop = -0.1 }
             return (0, 0)
         }
     }

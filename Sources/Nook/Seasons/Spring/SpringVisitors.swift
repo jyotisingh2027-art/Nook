@@ -8,18 +8,15 @@ final class SpringVisitors: LedgeVisitors {
     init() {
         super.init([Kind(size: SpringArt.henSize, minWidth: 280, headroom: 78), Kind(size: SpringArt.hedgehogSize, minWidth: 240, headroom: 62),
                     Kind(size: SpringArt.lambSize, minWidth: 240, headroom: 100), Kind(size: SpringArt.snailSize, minWidth: 160, headroom: 62),
-                    Kind(size: SpringArt.childSize, minWidth: 280, headroom: 120)], isOn: { Settings.shared.springVisitorsOn })
+                    Kind(size: SpringArt.childSize, minWidth: 280, headroom: 120)], person: Who.child.rawValue, isOn: { Settings.shared.springVisitorsOn })
     }
 
     /// How far in front of the child the water lands.
     private let reach: CGFloat = 40
     override func prepare(_ v: Visitor, on l: LedgeScene.Ledge) {
         v.look = Int.random(in: 0..<SpringArt.outfits.count)
-        // The child heads for the flowers that most need water.
-        if v.kind == Who.child.rawValue, let p = l.patches.filter({ !$0.node.isHidden }).min(by: { $0.level < $1.level }) {
-            let x = p.node.position.x
-            v.stopAt = min(l.width * 0.85, max(30, (v.dir > 0 ? x - l.minX : l.maxX - x) - reach))
-        }
+        // The child waters the flowers in the middle.
+        if v.kind == Who.child.rawValue, let x = middlePatch(v, on: l) { v.stopAt = max(30, x - reach) }
     }
 
     override func followers(of v: Visitor) -> [Visitor] {

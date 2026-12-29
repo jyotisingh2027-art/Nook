@@ -29,9 +29,9 @@ final class SummerScene: LedgeScene {
 
     override var patchTexture: SKTexture { SummerArt.sand }
     override var bitTexture: SKTexture { SummerArt.grain }
-    override var patchSpacing: CGFloat { 185 }
-    override var patchWidth: ClosedRange<CGFloat> { 120...230 }
-    override var patchHeight: (low: CGFloat, high: CGFloat) { (3.5, 13) }
+    override var patchSpacing: CGFloat { 125 }
+    override var patchWidth: ClosedRange<CGFloat> { 190...300 }
+    override var patchHeight: (low: CGFloat, high: CGFloat) { (9, 27) }
     override func bitLanded(_ l: Ledge, x: CGFloat) { if let p = l.patch(at: x) { p.level = min(1, p.level + 0.012) } }
     override func shaken(_ key: SurfaceKey, velocity: CGVector) { visitors.shaken(key, velocity: velocity) }
 

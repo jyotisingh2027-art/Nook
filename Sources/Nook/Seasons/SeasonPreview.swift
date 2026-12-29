@@ -5,7 +5,7 @@ import SpriteKit
 /// its scene over a pretend desktop with a window and Dock. Set NOOK_VISITOR_DEMO=1 so visitors come quickly.
 enum SeasonPreview {
     static func monsoon(to folder: String) {
-        let art = [MonsoonArt.frogSit, MonsoonArt.frogCroak, MonsoonArt.frogLeap, MonsoonArt.duckWalk[0], MonsoonArt.duckWalk[1], MonsoonArt.ducklingWalk[0], MonsoonArt.boat, MonsoonArt.puddle]
+        let art = [MonsoonArt.frogSit, MonsoonArt.frogCroak, MonsoonArt.frogLeap, MonsoonArt.duckWalk[0], MonsoonArt.duckWalk[1], MonsoonArt.ducklingWalk[0], MonsoonArt.boat]
             + [.stepA, .pass, .jump].map { MonsoonArt.child($0, 0) } + [MonsoonArt.child(.stepB, 1), MonsoonArt.child(.pass, 2)]
             + [MonsoonArt.peacockWalk[0], MonsoonArt.peacockOpening[0], MonsoonArt.peacockOpening[2]] + MonsoonArt.splash
         render(MonsoonSeason(), to: folder, art: art, sky: (0x33475C, 0x7F95A6)) { step, scene in
@@ -17,11 +17,13 @@ enum SeasonPreview {
     static func autumn(to folder: String) {
         var art: [SKTexture] = [AutumnArt.squirrelRun[0], AutumnArt.squirrelRun[2], AutumnArt.squirrelEat[0], AutumnArt.squirrelEat[1], AutumnArt.foxWalk[0], AutumnArt.owlStand, AutumnArt.owlLooks[1], AutumnArt.owlHop, AutumnArt.mouseWalk[0]]
         art += [AutumnArt.child(.stepA, 0), AutumnArt.child(.pass, 1), AutumnArt.child(.jump, 2)]
-        art += AutumnArt.leaves + AutumnArt.piles
+        art += AutumnArt.leaves + [AutumnArt.heap]
         art += AutumnArt.finds.map(\.texture)
         art += AutumnArt.goose + [AutumnArt.gust]
         render(AutumnSeason(), to: folder, art: art, sky: (0x86B4D2, 0xF3E3C6)) { step, scene in
             if step == 680 { (scene as? AutumnScene)?.gustSoon() }
+            // The pointer sweeps along the Dock, left to right and back again.
+            if let s = scene as? AutumnScene { s.pretendPointer = (540..<640).contains(step) ? CGPoint(x: 600 - 330 * cos(CGFloat(step - 540) / 50 * .pi), y: 92) : nil }
             if step == 1225 { scene.moonOn = true }
         }
     }
@@ -82,7 +84,7 @@ enum SeasonPreview {
             let t = CACurrentMediaTime()
             scene.update(Double(step) / 30)
             worst = max(worst, CACurrentMediaTime() - t)
-            guard [303, 480, 560, 640, 720, 800, 880, 960, 1040, 1120, 1212, 1440].contains(step) else { continue }
+            guard [303, 480, 545, 560, 566, 640, 720, 800, 880, 960, 1040, 1120, 1212, 1440].contains(step) else { continue }
             guard let tex = view.texture(from: scene, crop: CGRect(origin: .zero, size: size)) else { continue }
             save(canvas(1200, 700) { c in
                 let g = CGGradient(colorsSpace: nil, colors: [VisitorArt.rgb(sky.0), VisitorArt.rgb(sky.1)] as CFArray, locations: [0, 1])!
